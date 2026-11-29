@@ -60,6 +60,43 @@ public class User {
             !username.trim().isEmpty() &&
             isValidEmail();
     }
+ // Validate username
+    public boolean isValidUsername() {
+        return username != null &&
+               username.trim().length() >= 3;
+    }
+
+    // Validate user role
+    public boolean isValidRole() {
+        return role != null &&
+            (role.equalsIgnoreCase("Admin") ||
+             role.equalsIgnoreCase("Technician") ||
+             role.equalsIgnoreCase("User"));
+    }
+
+    // Validate the complete user account
+    public boolean validateAccount() {
+        return isValidUsername() &&
+               isValidEmail() &&
+               isValidRole();
+    }
+
+    // Update password
+    public void updatePassword(String newPasswordHash) {
+        if (newPasswordHash != null &&
+            !newPasswordHash.trim().isEmpty()) {
+            this.passwordHash = newPasswordHash;
+        }
+    }
+
+    // Display user information without displaying the password
+    public void displayUserInfo() {
+        System.out.println("User ID: " + userId);
+        System.out.println("Username: " + username);
+        System.out.println("Email: " + email);
+        System.out.println("Role: " + role);
+    }
+
 }
 
 

@@ -81,6 +81,70 @@ public class Ticket {
             && description != null && !description.trim().isEmpty()
             && isValidPriority() && isValidStatus();
     }
-}
+ // Validate ticket title
+    public boolean isValidTitle() {
+        return title != null &&
+               title.trim().length() >= 3;
+    }
+
+    // Validate ticket description
+    public boolean isValidDescription() {
+        return description != null &&
+               description.trim().length() >= 5;
+    }
+
+    // Update ticket priority safely
+    public boolean updatePriority(String newPriority) {
+        if (newPriority == null) {
+            return false;
+        }
+
+        String oldPriority = priority;
+        priority = newPriority;
+
+        if (isValidPriority()) {
+            return true;
+        }
+
+        priority = oldPriority;
+        return false;
+    }
+
+    // Update ticket status safely
+    public boolean updateStatus(String newStatus) {
+        if (newStatus == null) {
+            return false;
+        }
+
+        String oldStatus = status;
+        status = newStatus;
+
+        if (isValidStatus()) {
+            return true;
+        }
+
+        status = oldStatus;
+        return false;
+    }
+
+    // Validate complete ticket information
+    public boolean validateTicket() {
+        return isValidTitle() &&
+               isValidDescription() &&
+               isValidPriority() &&
+               isValidStatus();
+    }
+
+    // Display ticket information
+    public void displayTicketInfo() {
+        System.out.println("Ticket ID: " + ticketId);
+        System.out.println("Title: " + title);
+        System.out.println("Description: " + description);
+        System.out.println("Priority: " + priority);
+        System.out.println("Status: " + status);
+        System.out.println("User ID: " + userId);
+    }
 
 }
+
+

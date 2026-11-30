@@ -29,4 +29,69 @@ public class Main extends Application {
     public static void main(String[] args) {
         launch(args);
     }
+ // Search tickets by status
+    public ArrayList<Ticket> getTicketsByStatus(String status) {
+        ArrayList<Ticket> result = new ArrayList<>();
+
+        if (status == null) {
+            return result;
+        }
+
+        for (Ticket ticket : tickets) {
+            if (ticket.getStatus().equalsIgnoreCase(status)) {
+                result.add(ticket);
+            }
+        }
+
+        return result;
+    }
+
+    // Search tickets by priority
+    public ArrayList<Ticket> getTicketsByPriority(String priority) {
+        ArrayList<Ticket> result = new ArrayList<>();
+
+        if (priority == null) {
+            return result;
+        }
+
+        for (Ticket ticket : tickets) {
+            if (ticket.getPriority().equalsIgnoreCase(priority)) {
+                result.add(ticket);
+            }
+        }
+
+        return result;
+    }
+
+    // Search tickets by user ID
+    public ArrayList<Ticket> getTicketsByUserId(int userId) {
+        ArrayList<Ticket> result = new ArrayList<>();
+
+        for (Ticket ticket : tickets) {
+            if (ticket.getUserId() == userId) {
+                result.add(ticket);
+            }
+        }
+
+        return result;
+    }
+
+    // Count all tickets
+    public int getTicketCount() {
+        return tickets.size();
+    }
+
+    // Count tickets by status
+    public int getTicketCountByStatus(String status) {
+        return getTicketsByStatus(status).size();
+    }
+
+    // Display all tickets
+    public void displayAllTickets() {
+        for (Ticket ticket : tickets) {
+            ticket.displayTicketInfo();
+            System.out.println("----------------------");
+        }
+    }
+
 }

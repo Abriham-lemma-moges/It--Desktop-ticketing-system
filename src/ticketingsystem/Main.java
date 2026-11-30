@@ -1,5 +1,10 @@
  package ticketingsystem;
 
+import java.lang.classfile.Label;
+
+import javax.swing.table.TableColumn;
+import javax.swing.text.TableView;
+
 import javafx.application.Application;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -501,7 +506,7 @@ public class Main extends Application {
             "-fx-background-color: #e2e8f0; "
             + "-fx-background-radius: 10;"
         );
-
+git config user.namegit config user.name
         card.getChildren().addAll(name, number);
 
         return card;

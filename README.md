@@ -270,8 +270,25 @@ Then create a Pull Request on GitHub to merge the changes into `main`.
 - Improve application security and exception handling.
 
 ---
+## 11. Project Team Members
 
-## 11. Repository Information
+The IT Desktop Ticketing System is developed collaboratively by the following five team members:
+
+| No. | Full Name | Position / Responsibilities |
+|---|---|---|
+| 1 | **Abriham Lemma Moges** | Team Leader and Project Coordinator – Project architecture, GitHub repository management, JavaFX main application, Maven setup, integration, and overall development. |
+| 2 | **Kenenisa Temesgen** | User Management – User accounts, validation, roles, authentication, registration, and profile management. |
+| 3 | **Biftu Nuredin Aman** | Ticket Model and Management – Ticket creation, descriptions, priority, status validation, and ticket updates. |
+| 4 | **Admasu Abebe Fanta** | Ticket Management Operations – Ticket assignment, searching, filtering, status tracking, statistics, and reporting. |
+| 5 | **Ashenafi Belayneh Gurmessa** | Database Management – MySQL connectivity, JDBC operations, SQL scripts, database testing, and connection management. |
+
+### Collaboration
+
+All team members contribute to the design, development, testing, and improvement of the system. The team uses Git and GitHub for version control and collaboration, with members working through Eclipse IDE or Visual Studio Code.
+
+Each member is responsible for their assigned tasks and for contributing code through their own GitHub account.
+
+## 12. Repository Information
 
 **Project Name:** IT Desktop Ticketing System
 

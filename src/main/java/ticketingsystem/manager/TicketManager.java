@@ -1,7 +1,9 @@
 
-package ticketingsystem;
+package ticketingsystem.manager;
 
 import java.util.ArrayList;
+
+import ticketingsystem.model.Ticket;
 
 public class TicketManager {
 

@@ -1,4 +1,4 @@
-package ticketingsystem;
+package ticketingsystem.model;
 
 public class User {
 

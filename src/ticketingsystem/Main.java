@@ -1,4 +1,4 @@
- package ticketingsystem;
+package ticketingsystem;
 
 import javafx.application.Application;
 import javafx.geometry.Insets;
@@ -22,7 +22,6 @@ public class Main extends Application {
 
     @Override
     public void start(Stage stage) {
-
         this.stage = stage;
 
         showWelcomeScreen();
@@ -36,7 +35,6 @@ public class Main extends Application {
     // ================= WELCOME SCREEN =================
 
     private void showWelcomeScreen() {
-
         VBox layout = new VBox(20);
         layout.setAlignment(Pos.CENTER);
         layout.setPadding(new Insets(40));
@@ -67,7 +65,6 @@ public class Main extends Application {
     // ================= LOGIN SCREEN =================
 
     private void showLoginScreen() {
-
         VBox layout = new VBox(15);
         layout.setAlignment(Pos.CENTER);
         layout.setPadding(new Insets(30));
@@ -92,16 +89,15 @@ public class Main extends Application {
         Button backButton = new Button("Back");
 
         loginButton.setOnAction(e -> {
-
             if (username.getText().trim().isEmpty()
-                     password.getText().isEmpty()
-                     role.getValue() == null) {
+                    || password.getText().isEmpty()
+                    || role.getValue() == null) {
 
                 showMessage("Please fill in all fields.");
                 return;
             }
 
-            currentUsername = username.getText();
+            currentUsername = username.getText().trim();
             currentRole = role.getValue();
 
             showDashboard();
@@ -120,7 +116,6 @@ public class Main extends Application {
     // ================= REGISTRATION SCREEN =================
 
     private void showRegisterScreen() {
-
         VBox layout = new VBox(12);
         layout.setAlignment(Pos.CENTER);
         layout.setPadding(new Insets(30));
@@ -139,7 +134,8 @@ public class Main extends Application {
         PasswordField password = new PasswordField();
         password.setPromptText("Password");
         password.setMaxWidth(280);
-[11/30/2026 12:46 AM] Abriham Lemma: ComboBox<String> role = new ComboBox<>();
+
+        ComboBox<String> role = new ComboBox<>();
         role.getItems().addAll("User", "Technician");
         role.setPromptText("Select account type");
         role.setMaxWidth(280);
@@ -148,11 +144,10 @@ public class Main extends Application {
         Button backButton = new Button("Back");
 
         registerButton.setOnAction(e -> {
-
             if (username.getText().trim().isEmpty()
-                     email.getText().trim().isEmpty()
-                     password.getText().isEmpty()
-                     role.getValue() == null) {
+                    || email.getText().trim().isEmpty()
+                    || password.getText().isEmpty()
+                    || role.getValue() == null) {
 
                 showMessage("Please complete all fields.");
                 return;
@@ -182,7 +177,6 @@ public class Main extends Application {
     // ================= MAIN DASHBOARD =================
 
     private void showDashboard() {
-
         root = new BorderPane();
 
         VBox sidebar = new VBox(15);
@@ -213,9 +207,8 @@ public class Main extends Application {
         viewTickets.setOnAction(e -> showViewTickets());
 
         manageTickets.setOnAction(e -> {
-
-            if (currentRole.equals("Technician")
-                     currentRole.equals("Admin")) {
+            if ("Technician".equals(currentRole)
+                    || "Admin".equals(currentRole)) {
                 showManageTickets();
             } else {
                 showMessage("Only technicians and administrators "
@@ -224,8 +217,7 @@ public class Main extends Application {
         });
 
         adminPanel.setOnAction(e -> {
-
-            if (currentRole.equals("Admin")) {
+            if ("Admin".equals(currentRole)) {
                 showAdminPanel();
             } else {
                 showMessage("Administrator access required.");
@@ -246,12 +238,13 @@ public class Main extends Application {
             createTicket,
             viewTickets
         );
-[11/30/2026 12:46 AM] Abriham Lemma: if (currentRole.equals("Technician")
-                 currentRole.equals("Admin")) {
+
+        if ("Technician".equals(currentRole)
+                || "Admin".equals(currentRole)) {
             sidebar.getChildren().add(manageTickets);
         }
 
-        if (currentRole.equals("Admin")) {
+        if ("Admin".equals(currentRole)) {
             sidebar.getChildren().add(adminPanel);
         }
 
@@ -267,7 +260,6 @@ public class Main extends Application {
     // ================= DASHBOARD CONTENT =================
 
     private void showDashboardContent() {
-
         VBox content = new VBox(20);
         content.setPadding(new Insets(30));
 
@@ -300,7 +292,6 @@ public class Main extends Application {
     // ================= CREATE TICKET =================
 
     private void showCreateTicket() {
-
         VBox content = new VBox(15);
         content.setPadding(new Insets(30));
 
@@ -323,9 +314,8 @@ public class Main extends Application {
         Button submit = new Button("Submit Ticket");
 
         submit.setOnAction(e -> {
-
             if (title.getText().trim().isEmpty()
-                     description.getText().trim().isEmpty()
+                    || description.getText().trim().isEmpty()
                     || priority.getValue() == null) {
 
                 showMessage("Please complete all ticket fields.");
@@ -352,7 +342,6 @@ public class Main extends Application {
     // ================= VIEW TICKETS =================
 
     private void showViewTickets() {
-
         VBox content = new VBox(15);
         content.setPadding(new Insets(30));
 
@@ -384,7 +373,8 @@ public class Main extends Application {
                 data.getValue().getPriority()
             )
         );
-[11/30/2026 12:46 AM] Abriham Lemma: TableColumn<Ticket, String> statusColumn =
+
+        TableColumn<Ticket, String> statusColumn =
             new TableColumn<>("Status");
         statusColumn.setCellValueFactory(
             data -> new javafx.beans.property.SimpleStringProperty(
@@ -404,7 +394,6 @@ public class Main extends Application {
     // ================= MANAGE TICKETS =================
 
     private void showManageTickets() {
-
         VBox content = new VBox(15);
         content.setPadding(new Insets(30));
 
@@ -424,7 +413,6 @@ public class Main extends Application {
         Button update = new Button("Update Status");
 
         update.setOnAction(e -> {
-
             if (status.getValue() == null) {
                 showMessage("Please select a status.");
             } else {
@@ -445,7 +433,6 @@ public class Main extends Application {
     // ================= ADMIN PANEL =================
 
     private void showAdminPanel() {
-
         VBox content = new VBox(15);
         content.setPadding(new Insets(30));
 
@@ -477,14 +464,12 @@ public class Main extends Application {
     // ================= REUSABLE COMPONENTS =================
 
     private Button createMenuButton(String text) {
-
         Button button = new Button(text);
         button.setMaxWidth(Double.MAX_VALUE);
         return button;
     }
 
     private VBox createCard(String title, int value) {
-
         VBox card = new VBox(10);
 
         Label name = new Label(title);
@@ -508,7 +493,6 @@ public class Main extends Application {
     }
 
     private void showMessage(String message) {
-
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
         alert.setTitle("IT Ticketing System");
         alert.setHeaderText(null);

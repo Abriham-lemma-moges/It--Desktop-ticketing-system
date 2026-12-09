@@ -1,221 +1,125 @@
-# IT Desktop Ticketing System
+# IT Help Desk Ticketing System
 
-A Java-based desktop application designed to help organizations manage IT support requests, track technical issues, assign tickets to technicians, and monitor support activities.
+JavaFX desktop application for registering support requests, managing technician work, and reviewing service-desk activity. Maven compiles to Java 17. The application uses JDBC and MySQL.
 
-**Project Status:** In Development
+## Roles
 
----
+| Role | Access |
+| --- | --- |
+| User | Register, edit profile, create tickets, view and comment on own tickets, edit own open tickets |
+| Technician | View assigned tickets, add comments, start work, and resolve tickets with a resolution note |
+| Administrator | See all tickets, assign active technicians, edit tickets, close and reopen tickets, manage requester and technician access, and export the ticket report |
 
-## 1. Project Overview
+Public registration always creates a User. Administrator accounts are provisioned by the database operator. Status changes, comments, resolution notes, edits, and assignment changes appear in the ticket activity history.
 
-The IT Desktop Ticketing System aims to provide a centralized platform for managing IT support services. Users will be able to submit support tickets, while administrators and technicians will be able to manage, assign, update, and resolve those tickets.
+## Windows 11 and VS Code
 
-The application is being developed using Java, JavaFX, MySQL, and JDBC, following a modular and maintainable software architecture.
+1. Install a JDK 17 or newer, Apache Maven, MySQL Community Server with its command-line client, and VS Code. Add Java, Maven, and the MySQL client to PATH as needed. Maven targets Java 17.
+2. Install Microsoft's [Extension Pack for Java](https://marketplace.visualstudio.com/items/?itemName=vscjava.vscode-java-pack).
+3. Open the folder that contains this project's `pom.xml` in VS Code. Open a PowerShell terminal with **Terminal → New Terminal** and check the tools:
 
-## 2. Project Objectives
+   ```powershell
+   java -version
+   mvn -version
+   mysql --version
+   ```
 
-- Simplify IT support request management.
-- Allow users to create and track support tickets.
-- Enable administrators to manage users and departments.
-- Allow technicians to receive and resolve assigned tickets.
-- Maintain ticket histories and status updates.
-- Provide reporting and monitoring capabilities.
-- Store application data in a relational database.
+4. Complete the MySQL setup below. Set `DB_USER` and `DB_PASSWORD` and run Maven in that same integrated terminal. A separate terminal or an IDE launch can have a different environment. Keep credentials out of source control and shared VS Code settings.
 
-## 3. Technologies and Development Tools
+## MySQL setup
 
-| Technology / Tool | Purpose |
-|---|---|
-| Java 17 | Core programming language |
-| JavaFX | Desktop graphical user interface |
-| FXML | Interface layout design |
-| MySQL | Relational database |
-| JDBC | Database connectivity |
-| Maven | Project and dependency management |
-| JUnit 5 | Unit testing |
-| Eclipse IDE | Java development environment |
-| Visual Studio Code | Java development environment |
-| Git | Version control |
-| GitHub | Source code hosting and team collaboration |
+Run these commands yourself from the repository root if you are the local database administrator. The JavaFX application never creates schemas or MySQL users. For any existing installation, back up and compare the schema before applying scripts.
 
-**Development Environment:** Team members can use either Eclipse IDE or Visual Studio Code. Both environments work with the same Maven project and GitHub repository.
-
-## 4. Project Architecture
-
-The project follows a modular, package-based Maven architecture.
-
-```text
-IT-Desktop-Ticketing-System/
-│
-├── src/
-│   ├── main/
-│   │   ├── java/
-│   │   │   └── ticketingsystem/
-│   │   │       ├── Main.java
-│   │   │       ├── controller/
-│   │   │       ├── database/
-│   │   │       ├── enums/
-│   │   │       ├── exception/
-│   │   │       ├── manager/
-│   │   │       ├── model/
-│   │   │       ├── reporting/
-│   │   │       ├── repository/
-│   │   │       ├── security/
-│   │   │       ├── service/
-│   │   │       ├── util/
-│   │   │       └── validation/
-│   │   │
-│   │   └── resources/
-│   │       └── ticketingsystem/
-│   │           ├── config/
-│   │           ├── css/
-│   │           ├── images/
-│   │           └── views/
-│   │
-│   └── test/
-│       └── java/
-│           └── ticketingsystem/
-│
-├── database/
-├── docs/
-├── pom.xml
-├── .gitignore
-└── README.md
+```powershell
+mysql -u root -p
 ```
 
-### Package Responsibilities
+At the MySQL prompt, run the scripts in order. Run CREATE USER only when provisioning the account for the first time. An existing app account can keep its password and receive the listed grants.
 
-| Package | Responsibility |
-|---|---|
-| controller | Handles user interface interactions |
-| database | Database connections and initialization |
-| enums | Application-wide constant values |
-| exception | Custom exception handling |
-| manager | Coordinates application operations |
-| model | Represents application data |
-| reporting | Generates reports |
-| repository | Database data-access operations |
-| security | Authentication and authorization |
-| service | Business logic |
-| util | Reusable utility functions |
-| validation | Input and data validation |
+```sql
+SOURCE database/001_schema.sql;
+SOURCE database/002_event_views.sql;
+SOURCE database/003_categories.sql;
 
-## 5. Current Development Progress
-
-The following foundational work has been completed or started:
-
-- Created the GitHub repository.
-- Cloned the repository into the Eclipse development environment.
-- Configured the project using Maven.
-- Established the standard Maven directory structure.
-- Created the main application packages.
-- Created resource directories for configuration, CSS, images, and FXML views.
-- Added JavaFX, MySQL Connector/J, and JUnit 5 dependencies to Maven.
-- Created the initial Java application classes.
-- Organized the `Main`, `DatabaseConnection`, `TicketManager`, `Ticket`, and `User` classes into their appropriate packages.
-- Started improving the `User` and `Ticket` models with constructors, fields, validation, and methods.
-- Configured Git identity for future commits.
-
-**Note:** The complete graphical interface, database implementation, authentication workflow, and other application features are still under development.
-
-## 6. Planned System Features
-
-### User Management
-- User registration and login.
-- User profiles and account management.
-- Role-based access control.
-- Administrator user management.
-
-### Ticket Management
-- Create and submit support tickets.
-- Set ticket priority and status.
-- Assign tickets to technicians.
-- Update and track ticket progress.
-- Maintain ticket history and comments.
-
-### Database Management
-- MySQL database integration.
-- JDBC-based data access.
-- Database initialization.
-- Data persistence and validation.
-
-### Reporting
-- Ticket statistics.
-- Technician performance reports.
-- Monthly ticket reports.
-- Report export functionality.
-
-### User Interface
-- Login and registration screens.
-- Administrator dashboard.
-- Technician dashboard.
-- Customer dashboard.
-- Ticket management screens.
-
-## 7. Development Environment Setup
-
-### Requirements
-
-- JDK 17.
-- Apache Maven.
-- Eclipse IDE or Visual Studio Code.
-- Git.
-- MySQL Server (for database functionality).
-
-### Clone the Repository
-
-```bash
-git clone https://github.com/Abriham-lemma-moges/It--Desktop-ticketing-system.git
+CREATE USER 'ticketing_app'@'localhost' IDENTIFIED BY RANDOM PASSWORD;
+GRANT SELECT, INSERT ON ticketing_system.users TO 'ticketing_app'@'localhost';
+GRANT UPDATE (full_name, email, role, active) ON ticketing_system.users TO 'ticketing_app'@'localhost';
+GRANT SELECT, INSERT ON ticketing_system.tickets TO 'ticketing_app'@'localhost';
+GRANT UPDATE (assignee_id, title, description, category, priority, status, updated_at, resolved_at, version)
+  ON ticketing_system.tickets TO 'ticketing_app'@'localhost';
+GRANT SELECT, INSERT ON ticketing_system.ticket_events TO 'ticketing_app'@'localhost';
+GRANT SELECT, INSERT ON ticketing_system.categories TO 'ticketing_app'@'localhost';
+GRANT UPDATE (active) ON ticketing_system.categories TO 'ticketing_app'@'localhost';
+SHOW GRANTS FOR 'ticketing_app'@'localhost';
+EXIT;
 ```
 
-### Open the Project
+Store the generated password securely. In PowerShell, set the runtime credentials for the current process and launch from the same terminal:
 
-**Eclipse IDE:**
-1. Open Eclipse.
-2. Select File → Import.
-3. Choose Existing Maven Projects.
-4. Select the cloned project folder.
-5. Finish the import.
-
-**Visual Studio Code:**
-1. Install the Extension Pack for Java.
-2. Open VS Code.
-3. Select File → Open Folder.
-4. Choose the cloned project folder.
-5. Allow the Java and Maven extensions to import the project.
-
-### Build the Project
-
-From the project directory, run:
-
-```bash
-mvn clean compile
-```
-
-### Run the Application
-
-After the JavaFX application entry point and interface are ready:
-
-```bash
+```powershell
+$env:DB_USER = 'ticketing_app'
+$credential = Get-Credential -UserName $env:DB_USER -Message 'Enter the generated ticketing_app password'
+$env:DB_PASSWORD = $credential.GetNetworkCredential().Password
 mvn javafx:run
 ```
 
-## 8. Database
+For a database connection check, run this in the same terminal before starting Maven:
 
-The planned database management system is MySQL.
+```powershell
+mysql --host=localhost --user=ticketing_app --password --database=ticketing_system --execute="SHOW TABLES; SHOW GRANTS FOR CURRENT_USER();"
+```
 
-The database will store:
+Expect the `users`, `tickets`, `ticket_events`, and `categories` tables. Check the reporting views with the migration account. The password prompt accepts the MySQL application account password. JavaFX registration uses that account to connect and creates a separate requester identity with the password entered in the app. If launching from an IDE, launch it from the configured terminal or supply the same variables in its local run configuration.
 
-- User accounts and roles.
-- Support tickets.
-- Departments and categories.
-- Ticket comments and history.
-- Notifications.
-- Other application records.
+Register an account with username `desk_admin` and then, as the database operator, promote that specific account:
 
-The database schema and JDBC integration are part of ongoing development.
+```powershell
+mysql -u root -p
+```
 
-## 9. Team Collaboration and Version Control
+```sql
+UPDATE ticketing_system.users
+SET role = 'ADMIN'
+WHERE username = 'desk_admin' AND role = 'USER';
+SELECT username, role, active FROM ticketing_system.users WHERE username = 'desk_admin';
+EXIT;
+```
+
+Sign in again to use administrator controls. To create a technician, register a separate account and use **Accounts** to grant Technician access. Close the application and remove the password variable when finished.
+
+```powershell
+Remove-Item Env:DB_PASSWORD
+```
+
+The default database endpoint is localhost and the JDBC session uses UTC. For a trusted remote setup, set `DB_URL` to a JDBC endpoint with certificate identity verification, UTC session settings, and explicit timeouts. Keep the database password in `DB_PASSWORD`. This direct JDBC desktop deployment assumes trusted workstations and operators. For untrusted client machines, move authorization and database credentials behind a server API before deployment.
+
+The numbered SQL scripts form the schema baseline and reporting views. Apply them in order with a migration account. The runtime user has no schema administration, grants, or delete privileges. JavaFX never receives stored password hashes in its user views.
+
+Existing installations can apply only `database/003_categories.sql` and its two grants after confirming that the baseline schema exists. This adds the category catalog and imports category names already used by tickets. Enable or deactivate categories from **Categories** as administrator. Until the catalog is populated, ticket forms accept a category name.
+
+Dashboard SLA uses elapsed hours from creation to resolution, or to the current time for unresolved tickets. Resolution targets are 4, 24, 48, and 72 hours for Critical, High, Medium, and Low. Unresolved tickets at 80% of their target are at risk. The notifications panel uses visible ticket activity and marks entries read for the current sign-in session.
+
+## Build and verification
+
+```powershell
+mvn clean test
+mvn clean package
+mvn javafx:run
+```
+
+On a Windows desktop with an interactive display, set `$env:TICKETING_GUI_CHECK = 'true'` before running Maven to enable the JavaFX smoke test, then use `Remove-Item Env:TICKETING_GUI_CHECK` to restore the default behavior. The smoke test launches the themed window and switches between sign-in and registration at two window sizes.
+
+The JavaFX Maven goal supplies the application dependencies. The Maven package is a JAR and does not bundle a Java or JavaFX runtime. To run the optional read-only MySQL schema check after setup:
+
+```powershell
+$env:TICKETING_MYSQL_CHECK = 'true'
+mvn test
+Remove-Item Env:TICKETING_MYSQL_CHECK
+```
+
+For an end-to-end smoke test, register a requester and create a ticket, assign it to a technician as administrator, resolve it with a note as technician, then close and reopen it as administrator. Restart the app and verify that the ticket, history, and role-scoped dashboards still agree. Search for the ticket using its ID and title, test status and priority filters, and compare the administrator CSV export with the queue for the selected creation month. Dashboard resolution time measures creation to the latest resolution for currently resolved or closed tickets.
+
+## Team collaboration and version control
 
 The project uses Git and GitHub for version control and team collaboration.
 
@@ -259,20 +163,9 @@ git push -u origin feature-your-name
 
 Then create a Pull Request on GitHub to merge the changes into `main`.
 
-## 10. Future Improvements
+## Project Team Members
 
-- Complete the JavaFX graphical interface.
-- Implement secure authentication and authorization.
-- Complete MySQL database integration.
-- Implement ticket assignment and workflow management.
-- Add automated testing.
-- Implement reporting and notification features.
-- Improve application security and exception handling.
-
----
-## 11. Project Team Members
-
-The IT Desktop Ticketing System is developed collaboratively by the following five team members:
+The IT Help Desk Ticketing System is developed collaboratively by the following five team members:
 
 | No. | Full Name | Position / Responsibilities |
 |---|---|---|
@@ -288,9 +181,9 @@ All team members contribute to the design, development, testing, and improvement
 
 Each member is responsible for their assigned tasks and for contributing code through their own GitHub account.
 
-## 12. Repository Information
+## Repository Information
 
-**Project Name:** IT Desktop Ticketing System
+**Project Name:** IT Help Desk Ticketing System
 
 **Primary Language:** Java
 

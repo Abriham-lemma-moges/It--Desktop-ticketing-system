@@ -1,45 +1,28 @@
-
 package ticketingsystem.database;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 
-public class DatabaseConnection {
+public final class DatabaseConnection {
+    private static final String DEFAULT_URL =
+            "jdbc:mysql://localhost:3306/ticketing_system?connectionTimeZone=UTC"
+            + "&forceConnectionTimeZoneToSession=true&connectTimeout=5000&socketTimeout=10000";
 
-    private static final String URL =
-        "jdbc:mysql://localhost:3306/ticketing_system";
-
-    private static final String USER =
-        System.getenv("DB_USER");
-
-    private static final String PASSWORD =
-        System.getenv("DB_PASSWORD");
+    private DatabaseConnection() {}
 
     public static Connection getConnection() throws SQLException {
-
-        if (USER == null || PASSWORD == null) {
-            throw new SQLException(
-                "Database username or password is not configured."
-            );
-        }
-
-        return DriverManager.getConnection(URL, USER, PASSWORD);
+        return connect(System.getenv("DB_USER"), System.getenv("DB_PASSWORD"), System.getenv("DB_URL"));
     }
 
-    public static boolean testConnection() {
-
-        try (Connection connection = getConnection()) {
-
-            return connection != null && !connection.isClosed();
-
-        } catch (SQLException e) {
-
-            System.out.println(
-                "Database connection error: " + e.getMessage()
-            );
-
-            return false;
+    static Connection connect(String user, String password, String configuredUrl) throws SQLException {
+        if (user == null || user.isBlank() || password == null || password.isEmpty()) {
+            throw new DatabaseFailure.ConfigurationException(DatabaseFailure.MISSING_CREDENTIALS);
         }
+        String url = configuredUrl == null || configuredUrl.isBlank() ? DEFAULT_URL : configuredUrl;
+        if (!url.startsWith("jdbc:mysql:")) {
+            throw new DatabaseFailure.ConfigurationException(DatabaseFailure.INVALID_URL);
+        }
+        return DriverManager.getConnection(url, user, password);
     }
 }

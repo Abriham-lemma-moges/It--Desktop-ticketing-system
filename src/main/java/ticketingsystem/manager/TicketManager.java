@@ -1,60 +1,17 @@
-
 package ticketingsystem.manager;
 
-import java.util.ArrayList;
+import java.util.*;
+import ticketingsystem.model.*;
 
-import ticketingsystem.model.Ticket;
+public final class TicketManager {
+    private TicketManager() {}
 
-public class TicketManager {
-
-    private ArrayList<Ticket> tickets;
-
-    public TicketManager() {
-        tickets = new ArrayList<>();
-    }
-
-    public void createTicket(Ticket ticket) {
-        if (ticket != null && ticket.isValidTicket()) {
-            tickets.add(ticket);
-        }
-    }
-
-    public ArrayList<Ticket> getAllTickets() {
-        return new ArrayList<>(tickets);
-    }
-
-    public Ticket findTicketById(int ticketId) {
-
-        for (Ticket ticket : tickets) {
-            if (ticket.getTicketId() == ticketId) {
-                return ticket;
-            }
-        }
-
-        return null;
-    }
-
-    public boolean updateTicketStatus(int ticketId, String newStatus) {
-
-        Ticket ticket = findTicketById(ticketId);
-
-        if (ticket != null) {
-            ticket.setStatus(newStatus);
-            return true;
-        }
-
-        return false;
-    }
-
-    public boolean deleteTicket(int ticketId) {
-
-        Ticket ticket = findTicketById(ticketId);
-
-        if (ticket != null) {
-            tickets.remove(ticket);
-            return true;
-        }
-
-        return false;
+    public static List<SupportTicket> queue(List<SupportTicket> rows) {
+        var tickets = new ArrayList<Ticket>();
+        for (SupportTicket row : rows) tickets.add(Ticket.from(row));
+        tickets.sort(Comparator.comparing((Ticket t) -> t.snapshot().resolved() != null)
+                .thenComparing(Comparator.comparingInt(Ticket::calculatePriorityScore).reversed())
+                .thenComparing(t -> t.snapshot().created()).thenComparingLong(t -> t.snapshot().id()));
+        return tickets.stream().map(Ticket::snapshot).toList();
     }
 }

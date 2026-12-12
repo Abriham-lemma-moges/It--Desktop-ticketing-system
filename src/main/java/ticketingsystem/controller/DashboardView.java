@@ -36,12 +36,13 @@ final class DashboardView {
         var summary = dashboard.summary();
         metrics.getChildren().add(kpi("◇", "Total Tickets", summary.total(), "gold"));
         metrics.getChildren().add(kpi("▣", "Open", summary.byStatus().getOrDefault(Status.OPEN, 0L), "blue"));
+        metrics.getChildren().add(kpi("◇", "Assigned", summary.byStatus().getOrDefault(Status.ASSIGNED, 0L), "blue"));
         metrics.getChildren().add(kpi("↻", "In Progress", summary.byStatus().getOrDefault(Status.IN_PROGRESS, 0L), "gold"));
         metrics.getChildren().add(kpi("✓", "Resolved", summary.byStatus().getOrDefault(Status.RESOLVED, 0L), "green"));
         metrics.getChildren().add(kpi("□", "Closed", summary.byStatus().getOrDefault(Status.CLOSED, 0L), "silver"));
         page.getChildren().addAll(metrics, row(page, 850, trends(rows), priorities(rows), sla(rows)));
         metrics.widthProperty().addListener((obs, oldWidth, width) -> {
-            int columns = width.doubleValue() >= 850 ? 5 : Math.max(1, (width.intValue() + 10) / 180);
+            int columns = width.doubleValue() >= 1010 ? 6 : width.doubleValue() >= 540 ? 3 : Math.max(1, (width.intValue() + 10) / 180);
             double cardWidth = Math.floor((width.doubleValue() - (columns - 1) * 10) / columns);
             for (Node card : metrics.getChildren()) ((Region) card).setPrefWidth(Math.max(150, cardWidth));
         });
@@ -50,12 +51,12 @@ final class DashboardView {
             workload.getChildren().add(new Label(summary.meanResolutionHours() == null
                     ? "No tickets with a recorded resolution."
                     : String.format(Locale.ROOT, "Mean resolution time · %.1f hours", summary.meanResolutionHours())));
-            Map<String, Long> activeByTechnician = new TreeMap<>();
-            rows.stream().filter(ticket -> ticket.technician() != null).forEach(ticket ->
-                    activeByTechnician.merge(ticket.technician(),
-                            ticket.status() == Status.OPEN || ticket.status() == Status.IN_PROGRESS ? 1L : 0L, Long::sum));
-            activeByTechnician.forEach((name, count) -> workload.getChildren().add(new Label(name + " · " + count + " active")));
-            page.getChildren().add(workload);
+            summary.workload().forEach((name, count) -> workload.getChildren().add(new Label(name + " · " + count + " active")));
+            if (summary.workload().isEmpty()) workload.getChildren().add(new Label("No active technicians."));
+            VBox categories = panel("Tickets by category");
+            summary.categories().forEach((name, count) -> categories.getChildren().add(new Label(name + " · " + count)));
+            if (summary.categories().isEmpty()) categories.getChildren().add(new Label("No tickets yet."));
+            page.getChildren().add(row(page, 720, workload, categories));
         } else {
             VBox recent = panel("Recent Tickets");
             Button all = new Button("View All →");

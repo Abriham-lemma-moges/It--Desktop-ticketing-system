@@ -1,174 +1,51 @@
 package ticketingsystem.model;
 
-import java.time.Duration;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
+import ticketingsystem.exception.*;
+import ticketingsystem.model.SupportTicket.Status;
+import ticketingsystem.model.User.Permission;
+import java.util.*;
 
-public class Ticket {
+public abstract sealed class Ticket implements Assignable permits HardwareTicket, SoftwareTicket, NetworkTicket {
+    private final SupportTicket row;
+    protected Ticket(SupportTicket row) { this.row = Objects.requireNonNull(row); }
 
-    private int ticketId;
-    private String title;
-    private String description;
-    private String priority;
-    private String status;
-    private int userId;
-
-    private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
-
-    private static final DateTimeFormatter DATE_FORMAT =
-            DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss");
-
-    // Constructor for creating a brand-new ticket
-    public Ticket(int ticketId, String title, String description,
-                  String priority, String status, int userId) {
-        this(ticketId, title, description, priority, status, userId,
-             LocalDateTime.now(), LocalDateTime.now());
+    public static Ticket from(SupportTicket row) {
+        return switch (row.type()) {
+            case HARDWARE -> new HardwareTicket(row);
+            case SOFTWARE -> new SoftwareTicket(row);
+            case NETWORK -> new NetworkTicket(row);
+        };
     }
 
-    // Overloaded constructor for loading existing tickets from the database
-    public Ticket(int ticketId, String title, String description,
-                  String priority, String status, int userId,
-                  LocalDateTime createdAt, LocalDateTime updatedAt) {
-        this.ticketId = ticketId;
-        this.title = title;
-        this.description = description;
-        this.priority = priority;
-        this.status = status;
-        this.userId = userId;
-        this.createdAt = (createdAt != null) ? createdAt : LocalDateTime.now();
-        this.updatedAt = (updatedAt != null) ? updatedAt : this.createdAt;
+    public final SupportTicket snapshot() { return row; }
+    public abstract int calculatePriorityScore();
+
+    // Impact indicators only break ties within a selected priority level.
+    protected final int score(String... indicators) {
+        String text = (row.title() + " " + row.description()).toLowerCase(Locale.ROOT);
+        return (row.priority().ordinal() + 1) * 10 + (Arrays.stream(indicators).anyMatch(text::contains) ? 1 : 0);
     }
 
-    // Getters
-    public int getTicketId() { return ticketId; }
-    public String getTitle() { return title; }
-    public String getDescription() { return description; }
-    public String getPriority() { return priority; }
-    public String getStatus() { return status; }
-    public int getUserId() { return userId; }
-    public LocalDateTime getCreatedAt() { return createdAt; }
-    public LocalDateTime getUpdatedAt() { return updatedAt; }
-
-    // Setters (consistent with length rules)
-    public void setTitle(String title) {
-        if (title != null && title.trim().length() >= 3) {
-            String trimmed = title.trim();
-            if (!trimmed.equals(this.title)) {
-                this.title = trimmed;
-                updateTimestamp();
-            }
-        }
+    @Override public final boolean canAssign(User actor) {
+        return actor.allows(Permission.MANAGE) && row.status() != Status.CLOSED && row.status() != Status.RESOLVED;
     }
 
-    public void setDescription(String description) {
-        if (description != null && description.trim().length() >= 5) {
-            String trimmed = description.trim();
-            if (!trimmed.equals(this.description)) {
-                this.description = trimmed;
-                updateTimestamp();
-            }
-        }
+    @Override public final void validateAssignment(User actor, long technicianId) {
+        if (!actor.allows(Permission.MANAGE)) throw new UnauthorizedActionException("Administrator access required.");
+        if (!canAssign(actor)) throw new InvalidTicketStateException("Reopen the ticket before assigning it.");
+        if (Objects.equals(row.assigneeId(), technicianId))
+            throw new InvalidTicketStateException("This technician is already assigned.");
     }
 
-    public void setPriority(String priority) {
-        updatePriority(priority);
-    }
-
-    public void setStatus(String status) {
-        updateStatus(status);
-    }
-
-    // Validate ticket priority
-    public boolean isValidPriority() {
-        return priority != null &&
-                (priority.equalsIgnoreCase("Low") ||
-                 priority.equalsIgnoreCase("Medium") ||
-                 priority.equalsIgnoreCase("High") ||
-                 priority.equalsIgnoreCase("Critical"));
-    }
-
-    // Validate ticket status
-    public boolean isValidStatus() {
-        return status != null &&
-                (status.equalsIgnoreCase("Open") ||
-                 status.equalsIgnoreCase("In Progress") ||
-                 status.equalsIgnoreCase("Resolved") ||
-                 status.equalsIgnoreCase("Closed"));
-    }
-
-    // Validate ticket title
-    public boolean isValidTitle() {
-        return title != null && title.trim().length() >= 3;
-    }
-
-    // Validate ticket description
-    public boolean isValidDescription() {
-        return description != null && description.trim().length() >= 5;
-    }
-
-    // Validate complete ticket
-    public boolean isValidTicket() {
-        return isValidTitle() &&
-                isValidDescription() &&
-                isValidPriority() &&
-                isValidStatus() &&
-                ticketId > 0 &&
-                userId > 0;
-    }
-
-    public boolean validateTicket() {
-        return isValidTicket();
-    }
-
-    // Update priority safely
-    public boolean updatePriority(String newPriority) {
-        if (newPriority == null) {
-            return false;
-        }
-        String oldPriority = priority;
-        priority = newPriority;
-
-        if (isValidPriority()) {
-            updateTimestamp();
-            return true;
-        }
-        priority = oldPriority;
-        return false;
-    }
-
-    // Update status safely
-    public boolean updateStatus(String newStatus) {
-        if (newStatus == null) {
-            return false;
-        }
-        String oldStatus = status;
-        status = newStatus;
-
-        if (isValidStatus()) {
-            updateTimestamp();
-            return true;
-        }
-        status = oldStatus;
-        return false;
-    }
-
-    // Refresh the "last updated" time (was called above but never defined)
-    private void updateTimestamp() {
-        this.updatedAt = LocalDateTime.now();
-    }
-
-    // Formatted dates (uses DATE_FORMAT)
-    public String getFormattedCreatedAt() {
-        return createdAt.format(DATE_FORMAT);
-    }
-
-    public String getFormattedUpdatedAt() {
-        return updatedAt.format(DATE_FORMAT);
-    }
-
-    // Time since the ticket was created (uses Duration)
-    public Duration getAge() {
-        return Duration.between(createdAt, LocalDateTime.now());
+    public final boolean permits(User actor, Status next) {
+        if (!actor.canRead(row)) return false;
+        return switch (row.status()) {
+            case OPEN -> false;
+            case ASSIGNED -> next == Status.IN_PROGRESS && actor.allows(Permission.WORK);
+            case IN_PROGRESS -> next == Status.RESOLVED && actor.allows(Permission.WORK);
+            case RESOLVED -> next == Status.CLOSED && actor.allows(Permission.CLOSE)
+                    || next == Status.OPEN && actor.allows(Permission.REOPEN);
+            case CLOSED -> next == Status.OPEN && actor.allows(Permission.REOPEN);
+        };
     }
 }

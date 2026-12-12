@@ -167,7 +167,7 @@
 .priority-high { -fx-text-fill: #ffc18f; -fx-border-color: #a76137; }
 .priority-medium, .status-in_progress { -fx-text-fill: #ffe19c; -fx-border-color: #95733b; }
 .priority-low, .status-resolved { -fx-text-fill: #9ee8b5; -fx-border-color: #53856b; }
-.status-open { -fx-text-fill: #a1ddff; -fx-border-color: #4b7691; }
+.status-assigned, .status-open { -fx-text-fill: #a1ddff; -fx-border-color: #4b7691; }
 .article { -fx-padding: 12; }
 
 .hero {

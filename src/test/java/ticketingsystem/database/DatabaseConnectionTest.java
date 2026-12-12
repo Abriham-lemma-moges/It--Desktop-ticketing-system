@@ -1,37 +1,39 @@
 package ticketingsystem.database;
 
-import java.sql.SQLException;
-import org.junit.jupiter.api.Test;
+import java.nio.file.*;
+import java.sql.*;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DatabaseConnectionTest {
-    @Test void registrationConnectionReportsMissingSettingsBeforeJdbc() {
-        SQLException missing = assertThrows(SQLException.class,
-                () -> DatabaseConnection.connect(null, null, null));
-        assertEquals(DatabaseFailure.MISSING_CREDENTIALS, DatabaseFailure.from(missing));
-        assertEquals("08001", missing.getSQLState());
-        assertTrue(missing.getMessage().contains("DB_PASSWORD"));
+    @TempDir Path folder;
+
+    @BeforeEach void isolate() { System.setProperty("helpdesk.data", folder.resolve("nested").toString()); }
+    @AfterEach void reset() { System.clearProperty("helpdesk.data"); }
+
+    @Test void initializeTwice() throws Exception {
+        assertTrue(DatabaseInitializer.initialize());
+        assertTrue(DatabaseInitializer.initialize());
+        assertTrue(Files.exists(DatabaseConnection.file()));
+        try (var c = DatabaseConnection.getConnection(); var s = c.createStatement();
+             var r = s.executeQuery("SELECT count(*) FROM categories")) {
+            assertTrue(r.next());
+            assertEquals(3, r.getInt(1));
+        }
     }
 
-    @Test void invalidUrlDoesNotAppearInTheError() {
-        SQLException invalid = assertThrows(SQLException.class,
-                () -> DatabaseConnection.connect("test_account", "sample-secret", "invalid-private-url"));
-        assertEquals(DatabaseFailure.INVALID_URL, DatabaseFailure.from(invalid));
-        assertFalse(invalid.getMessage().contains("invalid-private-url"));
-        assertFalse(invalid.getMessage().contains("sample-secret"));
+    @Test void enforceForeignKeys() throws Exception {
+        DatabaseInitializer.initialize();
+        try (var c = DatabaseConnection.getConnection(); var s = c.createStatement()) {
+            assertThrows(SQLException.class, () -> s.executeUpdate(
+                    "INSERT INTO ticket_events(ticket_id,actor_id,kind,detail) VALUES(2,1,'COMMENT','test')"));
+        }
     }
 
-    @Test void distinguishesServerConnectionAndSchemaFailures() {
-        assertEquals(DatabaseFailure.ACCESS_DENIED, classify("28000", 1045));
-        assertEquals(DatabaseFailure.MISSING_DATABASE, classify("42000", 1049));
-        assertEquals(DatabaseFailure.PERMISSION_DENIED, classify("42000", 1142));
-        assertEquals(DatabaseFailure.MISSING_TABLE, classify("42S02", 1146));
-        assertEquals(DatabaseFailure.MISSING_COLUMN, classify("42S22", 1054));
-        assertEquals(DatabaseFailure.CONNECTION_FAILED, classify("08S01", 0));
-        assertEquals(DatabaseFailure.OTHER, classify(null, 0));
-    }
-
-    private static DatabaseFailure classify(String state, int code) {
-        return DatabaseFailure.from(new SQLException("Untrusted server detail", state, code));
+    @Test void handleInvalidFolder() throws Exception {
+        Files.createFile(folder.resolve("nested"));
+        var error = assertThrows(SQLException.class, DatabaseInitializer::initialize);
+        assertEquals(DatabaseFailure.STORAGE, DatabaseFailure.from(error));
     }
 }

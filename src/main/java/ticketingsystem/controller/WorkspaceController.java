@@ -17,6 +17,9 @@ import javafx.stage.FileChooser;
 import ticketingsystem.Main;
 import ticketingsystem.database.DatabaseFailure;
 import ticketingsystem.model.Account;
+import ticketingsystem.model.User;
+import ticketingsystem.model.Ticket;
+import ticketingsystem.service.SlaPolicy;
 import ticketingsystem.model.Role;
 import ticketingsystem.model.SupportTicket;
 import ticketingsystem.model.SupportTicket.Priority;
@@ -59,7 +62,12 @@ public final class WorkspaceController {
         feedback.getStyleClass().add("feedback");
         feedback.setWrapText(true);
         root.setBottom(feedback);
-        login(false);
+        startDatabase();
+    }
+
+    private void startDatabase() {
+        root.setCenter(button("Retry opening database", this::startDatabase));
+        work(ticketingsystem.database.DatabaseInitializer::initialize, firstRun -> login(firstRun, firstRun));
     }
 
     public static void shutdown() {
@@ -67,6 +75,10 @@ public final class WorkspaceController {
     }
 
     private void login(boolean registration) {
+        login(registration, false);
+    }
+
+    private void login(boolean registration, boolean setup) {
         actor = null;
         root.setLeft(null);
         root.setTop(null);
@@ -78,7 +90,12 @@ public final class WorkspaceController {
         TextField email = new TextField();
         PasswordEntry password = new PasswordEntry();
         PasswordEntry confirmation = new PasswordEntry();
-        Button submit = primary(registration ? "Create account" : "Sign in");
+        username.setId("username");
+        name.setId("fullName");
+        email.setId("email");
+        password.masked.setId("password");
+        confirmation.masked.setId("confirmation");
+        Button submit = primary(setup ? "Create administrator" : registration ? "Create account" : "Sign in");
         submit.setDefaultButton(true);
         Runnable submitForm = () -> {
             if (registration && !password.value().equals(confirmation.value())) {
@@ -98,7 +115,8 @@ public final class WorkspaceController {
                 }
                 try {
                     if (registration) {
-                        auth.register(user, fullName, address, secret);
+                        if (setup) auth.bootstrap(user, fullName, address, secret);
+                        else auth.register(user, fullName, address, secret);
                         return null;
                     }
                     return auth.login(user, secret);
@@ -119,12 +137,13 @@ public final class WorkspaceController {
         submit.setOnAction(event -> submitForm.run());
         VBox card = panel();
         card.getChildren().addAll(DashboardView.diamond(), label(Main.APP_NAME, "brand"),
-                label(registration ? "Create your account" : "Welcome back", "heading"),
+                label(setup ? "Set up your administrator" : registration ? "Create your account" : "Welcome back", "heading"),
                 field("Username", username));
         if (registration) card.getChildren().addAll(field("Full name", name), field("Email", email));
-        card.getChildren().add(password.field("Password"));
+        card.getChildren().add(password.field(registration ? "Password (15–128 characters)" : "Password"));
         if (registration) card.getChildren().add(confirmation.field("Confirm password"));
-        card.getChildren().addAll(submit,
+        card.getChildren().add(submit);
+        if (!setup) card.getChildren().add(
                 button(registration ? "Back to sign in" : "Create a requester account", () -> login(!registration)));
         card.setMaxWidth(430);
         card.setMaxHeight(Region.USE_PREF_SIZE);
@@ -243,7 +262,7 @@ public final class WorkspaceController {
     }
 
     private void activity(boolean notifications) {
-        work(tickets::activity, entries -> {
+        work(() -> notifications ? tickets.activity() : tickets.auditLog(), entries -> {
             if (notifications) {
                 entries.stream().mapToLong(ticketingsystem.model.TicketActivity::id).max()
                         .ifPresent(latest -> lastReadActivity = latest);
@@ -278,17 +297,21 @@ public final class WorkspaceController {
             list.setPrefHeight(245);
             TextField name = new TextField();
             CheckBox active = new CheckBox("Active");
+            var type = choice(ticketingsystem.model.TicketType.values());
+            type.setValue(ticketingsystem.model.TicketType.HARDWARE);
             active.setSelected(true);
             list.getSelectionModel().selectedItemProperty().addListener((obs, old, selected) -> {
                 if (selected != null) {
                     name.setText(selected.name());
+                    type.setValue(selected.type());
                     active.setSelected(selected.active());
                 }
             });
-            content.getChildren().addAll(list, field("Category name", name), active, button("Save category", () -> {
+            content.getChildren().addAll(list, field("Category name", name), field("Ticket type", type), active, button("Save category", () -> {
                 String value = name.getText();
                 boolean enabled = active.isSelected();
-                work(() -> { tickets.saveCategory(value, enabled); return null; }, ignored -> categories());
+                var selectedType = type.getValue();
+                work(() -> { tickets.saveCategory(value, enabled, selectedType); return null; }, ignored -> categories());
             }));
         });
     }
@@ -298,7 +321,7 @@ public final class WorkspaceController {
                 article("Report an issue", "Open Create Ticket. Include the device, what happened, and when the issue started."),
                 article("Track a ticket", "Open the ticket queue and search by title or ID. View details to read activity and add comments."),
                 article("Work an assigned ticket", "Technicians can start assigned tickets, add progress comments, and resolve tickets with a note."),
-                article("Database setup", "Ask the database operator to verify credentials, schema and privileges using the README."));
+                article("Database setup", "Records are saved offline in your local application data folder. Close the app before backing up helpdesk.db."));
         page("Knowledge Base").getChildren().add(articles);
     }
 
@@ -363,7 +386,12 @@ public final class WorkspaceController {
         id.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(Number value, boolean empty) {
                 super.updateItem(value, empty);
-                setText(empty || value == null ? null : "HD-" + value);
+                SupportTicket row = getTableRow() == null ? null : getTableRow().getItem();
+                boolean overdue = !empty && row != null && row.resolved() == null
+                        && SlaPolicy.classify(row, java.time.Instant.now()) == SlaPolicy.Band.BREACHED;
+                setText(empty || value == null ? null : (overdue ? "⚠ " : "") + "HD-" + value);
+                setTooltip(overdue ? new Tooltip("Overdue · resolution target exceeded") : null);
+                setStyle(overdue ? "-fx-text-fill: #ff9b86;" : "");
             }
         });
         TableColumn<SupportTicket, Priority> urgency = new TableColumn<>("Priority");
@@ -425,13 +453,13 @@ public final class WorkspaceController {
         description.setWrapText(true);
         description.setPrefRowCount(5);
         ComboBox<String> category = new ComboBox<>(FXCollections.observableArrayList(choices));
-        category.setEditable(true);
+        category.setEditable(false);
         category.setValue(ticket == null ? null : ticket.category());
         ComboBox<Priority> priority = choice(Priority.values());
         priority.setValue(ticket == null ? Priority.MEDIUM : ticket.priority());
         Button save = primary("Save ticket");
         save.setOnAction(event -> {
-            String subject = title.getText(), body = description.getText(), group = category.getEditor().getText();
+            String subject = title.getText(), body = description.getText(), group = category.getValue();
             Priority urgency = priority.getValue();
             work(() -> {
                 if (ticket == null) return tickets.create(subject, body, group, urgency);
@@ -456,12 +484,19 @@ public final class WorkspaceController {
                     new Label("Created " + DATE.format(ticket.created()) + " · Updated " + DATE.format(ticket.updated())),
                     summary);
             if (TicketService.canEdit(actor, ticket)) content.getChildren().add(button("Edit details", () -> editor(ticket)));
-            if (actor.role() == Role.ADMIN && ticket.status() != Status.CLOSED)
-                content.getChildren().add(button("Assign technician", () -> assign(ticket)));
-            if (actor.role() != Role.USER) {
-                for (Status target : Status.values()) {
-                    if (ticket.status().canMoveTo(target, actor.role() == Role.ADMIN))
-                        content.getChildren().add(button("Move to " + target, () -> transition(ticket, target)));
+            Ticket domain = Ticket.from(ticket);
+            User user = User.from(actor);
+            if (domain.canAssign(user)) {
+                content.getChildren().addAll(button("Assign technician", () -> assign(ticket)),
+                        button(ticket.assigneeId() == null ? "Assign least busy technician" : "Reassign to least busy alternative", () -> work(() -> {
+                            tickets.autoAssign(ticket);
+                            return null;
+                        }, ignored -> refreshDetail(ticket.id()))));
+            }
+            for (Status target : Status.values()) {
+                if (domain.permits(user, target)) {
+                    String action = target == Status.OPEN ? "Reopen" : target == Status.CLOSED ? "Close ticket" : "Move to " + target;
+                    content.getChildren().add(button(action, () -> transition(ticket, target)));
                 }
             }
             content.getChildren().add(label("Activity", "subheading"));
@@ -489,16 +524,17 @@ public final class WorkspaceController {
 
     private void transition(SupportTicket ticket, Status target) {
         Optional<String> note = target == Status.RESOLVED
-                ? input("Resolve ticket", "Resolution note") : Optional.of("");
+                ? input("Resolve ticket", "Resolution note")
+                : target == Status.OPEN ? input("Reopen ticket", "Reason for reopening") : Optional.of("");
         note.ifPresent(value -> work(() -> { tickets.transition(ticket, target, value); return null; },
                 ignored -> refreshDetail(ticket.id())));
     }
 
     private void assign(SupportTicket ticket) {
         work(auth::accounts, accounts -> {
-            var technicians = accounts.stream().filter(account -> account.active() && account.role() == Role.TECHNICIAN).toList();
+            var technicians = accounts.stream().filter(account -> account.active() && account.role() == Role.TECHNICIAN && !Objects.equals(ticket.assigneeId(), account.id())).toList();
             if (technicians.isEmpty()) {
-                feedback.setText("No active technicians are available.");
+                feedback.setText("No eligible technicians are available.");
                 return;
             }
             var choices = new LinkedHashMap<String, Account>();
@@ -578,23 +614,9 @@ public final class WorkspaceController {
         var file = chooser.showSaveDialog(root.getScene().getWindow());
         if (file == null) return;
         work(() -> {
-            if (auth.requireAccount().role() != Role.ADMIN) throw new SecurityException("Administrator access required.");
-            StringBuilder report = new StringBuilder("id,title,category,priority,status,technician,created_at,resolved_at\r\n");
-            List<SupportTicket> rows = tickets.list().stream()
-                    .filter(ticket -> month == null || month.equals(createdMonth(ticket))).toList();
-            for (SupportTicket ticket : rows) report.append(ticket.id()).append(',').append(csv(ticket.title())).append(',')
-                    .append(csv(ticket.category())).append(',').append(ticket.priority()).append(',').append(ticket.status())
-                    .append(',').append(csv(Objects.toString(ticket.technician(), ""))).append(',').append(ticket.created())
-                    .append(',').append(Objects.toString(ticket.resolved(), "")).append("\r\n");
-            Files.writeString(file.toPath(), report);
+            Files.writeString(file.toPath(), tickets.exportCsv(month));
             return null;
         }, ignored -> feedback.setText("Report saved."));
-    }
-
-    private static String csv(String text) {
-        String trimmed = text.stripLeading();
-        if (trimmed.matches("(?s)^[=+@-].*")) text = "'" + text;
-        return "\"" + text.replace("\"", "\"\"") + "\"";
     }
 
     private <T> void work(Callable<T> action, Consumer<T> success) {

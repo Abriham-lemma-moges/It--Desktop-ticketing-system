@@ -28,19 +28,19 @@ class WorkflowTest {
         assertThrows(IllegalArgumentException.class, () -> TicketService.validate("Printer", "Paper feed fails", "Hardware", null));
     }
 
-    @Test void workflowRequiresAdministratorForClosingAndReopening() {
-        assertTrue(Status.OPEN.canMoveTo(Status.IN_PROGRESS, false));
-        assertFalse(Status.OPEN.canMoveTo(Status.RESOLVED, true));
-        assertTrue(Status.IN_PROGRESS.canMoveTo(Status.RESOLVED, false));
-        assertFalse(Status.RESOLVED.canMoveTo(Status.CLOSED, false));
-        assertTrue(Status.RESOLVED.canMoveTo(Status.CLOSED, true));
-        assertTrue(Status.CLOSED.canMoveTo(Status.OPEN, true));
-        assertFalse(Status.CLOSED.canMoveTo(Status.OPEN, false));
+    @Test void workflowRequiresAssignment() {
+        var ticket = new SupportTicket(1, 2, null, null, "Requester", "Printer", "Paper feed fails", "Hardware",
+                Priority.HIGH, Status.OPEN, null, null, null, 0, ticketingsystem.model.TicketType.HARDWARE);
+        var domain = ticketingsystem.model.Ticket.from(ticket);
+        var admin = ticketingsystem.model.User.from(account(1, Role.ADMIN));
+        assertTrue(domain.canAssign(admin));
+        assertFalse(domain.permits(admin, Status.IN_PROGRESS));
+        assertFalse(domain.permits(admin, Status.RESOLVED));
     }
 
     @Test void editingDependsOnRoleOwnershipAndStatus() {
         var ticket = new SupportTicket(1, 2, 3L, "tech", "Requester", "Printer", "Paper feed fails", "Hardware",
-                Priority.HIGH, Status.OPEN, null, null, null, 0);
+                Priority.HIGH, Status.OPEN, null, null, null, 0, ticketingsystem.model.TicketType.HARDWARE);
         assertTrue(TicketService.canEdit(account(2, Role.USER), ticket));
         assertFalse(TicketService.canEdit(account(4, Role.USER), ticket));
         assertFalse(TicketService.canEdit(account(3, Role.TECHNICIAN), ticket));
@@ -50,9 +50,9 @@ class WorkflowTest {
     @Test void slaMeasuresElapsedTimeAndUsesTheRecordedResolution() {
         var opened = java.time.Instant.parse("2026-12-01T08:00:00Z");
         var pending = new SupportTicket(1, 2, null, null, "Requester", "Network", "Connection unavailable",
-                "Connectivity", Priority.CRITICAL, Status.OPEN, opened, opened, null, 0);
+                "Connectivity", Priority.CRITICAL, Status.OPEN, opened, opened, null, 0, ticketingsystem.model.TicketType.NETWORK);
         var resolved = new SupportTicket(2, 2, null, null, "Requester", "Network", "Connection restored",
-                "Connectivity", Priority.CRITICAL, Status.RESOLVED, opened, opened, opened.plusSeconds(7200), 0);
+                "Connectivity", Priority.CRITICAL, Status.RESOLVED, opened, opened, opened.plusSeconds(7200), 0, ticketingsystem.model.TicketType.NETWORK);
         assertEquals(ticketingsystem.service.SlaPolicy.Band.AT_RISK,
                 ticketingsystem.service.SlaPolicy.classify(pending, opened.plusSeconds(12000)));
         assertEquals(ticketingsystem.service.SlaPolicy.Band.BREACHED,

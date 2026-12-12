@@ -68,8 +68,8 @@ public final class AuthService {
         if (!username.strip().matches("[a-zA-Z0-9_.-]{3,64}"))
             throw new IllegalArgumentException("Use 3–64 letters, digits, dots, dashes, or underscores for your username.");
         validateProfile(name, email);
-        if (password.length < 15 || password.length > 128)
-            throw new IllegalArgumentException("Use a password of 15–128 characters.");
+        if (password.length < 8 || password.length > 128)
+            throw new IllegalArgumentException("Use a password of 8–128 characters.");
         try {
             users.register(username.strip(), name.strip(), normalizeEmail(email), passwords.hash(password), bootstrap);
         } catch (SQLException e) {

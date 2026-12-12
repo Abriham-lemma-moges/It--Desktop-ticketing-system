@@ -1,7 +1,21 @@
 param([string]$InstallerVersion, [switch]$TestUpgrade)
 
 $ErrorActionPreference = 'Stop'
-Set-Location (Join-Path $PSScriptRoot '../..')
+# Resolve helper files beside this script, independent of the Actions working directory.
+function Resolve-InstallerSource([string]$Name) {
+    $path = Join-Path $PSScriptRoot $Name
+    if (!(Test-Path -LiteralPath $path -PathType Leaf)) {
+        throw "Missing packaging/windows/$Name in this checkout. Expected file: $path"
+    }
+    $source = Get-Item -LiteralPath $path
+    if ($source.Length -eq 0) { throw "Empty installer source: $path" }
+    Write-Host "Installer source: $($source.FullName) ($($source.Length) bytes)"
+    return $source.FullName
+}
+
+$preserveSource = Resolve-InstallerSource 'PreserveDatabase.cs'
+if ($TestUpgrade) { $probeSource = Resolve-InstallerSource 'UpgradeProbe.java' }
+Set-Location -LiteralPath (Join-Path $PSScriptRoot '../..')
 if (!(Get-Command candle.exe) -or !(Get-Command light.exe)) { throw 'Install WiX Toolset 3.14 and add its bin folder to PATH.' }
 $package = Join-Path $env:JAVA_HOME 'bin/jpackage.exe'
 if (!(Test-Path $package)) { throw 'Select a Windows x64 JDK 17 with JAVA_HOME.' }
@@ -91,7 +105,7 @@ try {
 $resources = (New-Item -ItemType Directory -Path target/installer-resources -Force).FullName
 $helper = Join-Path $resources 'PreserveDatabase.exe'
 $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-& $csc /nologo /target:winexe "/out:$helper" packaging/windows/PreserveDatabase.cs
+& $csc /nologo /target:winexe "/out:$helper" "$preserveSource"
 if ($LASTEXITCODE -ne 0) { throw 'Cannot build the SQLite preservation helper.' }
 & "$env:JAVA_HOME/bin/jmod.exe" extract --dir target/jpackage-module "$env:JAVA_HOME/jmods/jdk.jpackage.jmod"
 if ($LASTEXITCODE -ne 0) { throw 'Cannot extract the Java 17 Windows installer template.' }
@@ -292,7 +306,7 @@ public sealed class HelpDeskMsi {
     $env:UPGRADE_TEST_SECRET = [guid]::NewGuid().ToString()
     try {
         # Only the baseline uses the historical path override. Verification uses the app default.
-        & java "-Dhelpdesk.data=$legacyDir" -cp 'target/input/*' packaging/windows/UpgradeProbe.java seed $legacyDb
+        & java "-Dhelpdesk.data=$legacyDir" -cp 'target/input/*' "$probeSource" seed $legacyDb
         if ($LASTEXITCODE -ne 0) { throw 'Could not create the upgrade fixture.' }
         $before = (Get-FileHash -LiteralPath $legacyDb -Algorithm SHA256).Hash
         Write-Host "Verified baseline database at $legacyDb. Expect migrated file at $dbPath."
@@ -301,7 +315,7 @@ public sealed class HelpDeskMsi {
         Write-Host "After upgrade: legacy exists=$(Test-Path $legacyDb) data exists=$(Test-Path $dbPath)"
         if (!(Test-Path -LiteralPath $dbPath -PathType Leaf)) { throw "Missing migrated database: $dbPath" }
         if ((Get-FileHash -LiteralPath $dbPath -Algorithm SHA256).Hash -ne $before) { throw 'Installer changed the SQLite file.' }
-        & java -cp 'target/input/*' packaging/windows/UpgradeProbe.java verify $dbPath
+        & java -cp 'target/input/*' "$probeSource" verify $dbPath
         if ($LASTEXITCODE -ne 0) { throw 'Upgrade data validation failed.' }
     } finally {
         Remove-Item Env:UPGRADE_TEST_SECRET -ErrorAction SilentlyContinue

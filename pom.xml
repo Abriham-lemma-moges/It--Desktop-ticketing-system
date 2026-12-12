@@ -5,7 +5,7 @@
 
     <groupId>com.ticketingsystem</groupId>
     <artifactId>IT-Desktop-Ticketing-System</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
 
     <properties>
         <maven.compiler.release>17</maven.compiler.release>

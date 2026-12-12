@@ -67,7 +67,10 @@ public final class WorkspaceController {
 
     private void startDatabase() {
         root.setCenter(button("Retry opening database", this::startDatabase));
-        work(ticketingsystem.database.DatabaseInitializer::initialize, firstRun -> login(firstRun, firstRun));
+        work(ticketingsystem.database.DatabaseInitializer::initialize, firstRun -> {
+            login(firstRun, firstRun);
+            ticketingsystem.Launcher.checkStartup(root, firstRun);
+        });
     }
 
     public static void shutdown() {
@@ -633,6 +636,7 @@ public final class WorkspaceController {
         task.setOnFailed(event -> {
             root.setDisable(false);
             Throwable cause = task.getException();
+            ticketingsystem.Launcher.startupFailed(cause);
             if (cause instanceof SecurityException && cause.getMessage().contains("Sign in")) login(false);
             if (cause instanceof IllegalArgumentException || cause instanceof SecurityException) feedback.setText(cause.getMessage());
             else if (cause instanceof SQLException sql) {

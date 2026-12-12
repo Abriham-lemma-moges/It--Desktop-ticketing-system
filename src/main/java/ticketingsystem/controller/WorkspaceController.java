@@ -143,7 +143,7 @@ public final class WorkspaceController {
                 label(setup ? "Set up your administrator" : registration ? "Create your account" : "Welcome back", "heading"),
                 field("Username", username));
         if (registration) card.getChildren().addAll(field("Full name", name), field("Email", email));
-        card.getChildren().add(password.field(registration ? "Password (15–128 characters)" : "Password"));
+        card.getChildren().add(password.field(registration ? "Password (8–128 characters)" : "Password"));
         if (registration) card.getChildren().add(confirmation.field("Confirm password"));
         card.getChildren().add(submit);
         if (!setup) card.getChildren().add(

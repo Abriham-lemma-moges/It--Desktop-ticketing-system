@@ -12,6 +12,9 @@ public final class UpgradeProbe {
         boolean seed = "seed".equals(args[0]);
         if (!DatabaseConnection.file().equals(Path.of(args[1]).toAbsolutePath()))
             throw new IllegalStateException("Unexpected SQLite location");
+        if (!seed && !java.nio.file.Files.isRegularFile(DatabaseConnection.file()))
+            throw new IllegalStateException("Upgraded database is missing");
+        System.out.println("SQLite " + args[0] + " path: " + DatabaseConnection.file());
         if (DatabaseInitializer.initialize() != seed)
             throw new IllegalStateException("Unexpected account setup state");
         var auth = new AuthService();

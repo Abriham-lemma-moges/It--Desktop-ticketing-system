@@ -86,7 +86,31 @@ try {
         Get-Content "$image/app/ITHelpDesk.cfg" -ErrorAction SilentlyContinue | Write-Host
     }
 }
-& $package --type exe --dest dist --app-image $image --app-version $version @identity
+# jpackage removes the old per-user installation tree during a major upgrade.
+# Embed the migration in BOTH shipping EXE and test MSI, before that removal.
+$resources = (New-Item -ItemType Directory -Path target/installer-resources -Force).FullName
+$helper = Join-Path $resources 'PreserveDatabase.exe'
+$csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+& $csc /nologo /target:winexe "/out:$helper" packaging/windows/PreserveDatabase.cs
+if ($LASTEXITCODE -ne 0) { throw 'Cannot build the SQLite preservation helper.' }
+& "$env:JAVA_HOME/bin/jmod.exe" extract --dir target/jpackage-module "$env:JAVA_HOME/jmods/jdk.jpackage.jmod"
+if ($LASTEXITCODE -ne 0) { throw 'Cannot extract the Java 17 Windows installer template.' }
+$template = Get-Content 'target/jpackage-module/classes/jdk/jpackage/internal/resources/main.wxs' -Raw
+if (!$template.Contains('<InstallExecuteSequence>') -or !$template.Contains('<RemoveExistingProducts ')) {
+    throw 'Unsupported WiX template. Refusing to build without pre-upgrade migration.'
+}
+$binary = [Security.SecurityElement]::Escape($helper)
+$hook = @"
+<Binary Id="PreserveDatabaseExe" SourceFile="$binary" />
+    <CustomAction Id="PreserveHelpDeskDatabase" BinaryKey="PreserveDatabaseExe"
+                  ExeCommand="migrate" Execute="immediate" Return="check" />
+    <InstallExecuteSequence>
+      <Custom Action="PreserveHelpDeskDatabase" Before="RemoveExistingProducts">NOT Installed</Custom>
+"@
+$template.Replace('<InstallExecuteSequence>', $hook) |
+    Set-Content (Join-Path $resources 'main.wxs') -Encoding utf8
+$migrationOptions = @('--resource-dir', $resources)
+& $package --type exe --dest dist --app-image $image --app-version $version @identity @migrationOptions
 if ($LASTEXITCODE -ne 0) { throw 'Installer creation failed.' }
 $exe = Get-Item "dist/ITHelpDesk-$version.exe"
 (Get-FileHash $exe.FullName -Algorithm SHA256).Hash | Set-Content "$($exe.FullName).sha256" -Encoding ascii
@@ -97,7 +121,9 @@ if ($TestUpgrade) {
     }
     if ($upgradeId -ne '248df849-45cc-489a-960c-f5ebbc13747d') { throw 'UpgradeCode differs from 1.0.0.' }
     # Exercise the same MSI settings as the EXE, without interactive installer dialogs.
-    $dbPath = Join-Path $env:LOCALAPPDATA 'ITHelpDesk/helpdesk.db'
+    $legacyDir = Join-Path $env:LOCALAPPDATA 'ITHelpDesk'
+    $legacyDb = Join-Path $legacyDir 'helpdesk.db'
+    $dbPath = Join-Path $env:LOCALAPPDATA 'ITHelpDeskData/helpdesk.db'
     # Query MSI directly. Add/Remove Programs entries are optional and registry-view dependent.
     Add-Type -TypeDefinition @'
 using System;
@@ -204,7 +230,7 @@ public sealed class HelpDeskMsi {
     $knownCodes = [System.Collections.Generic.HashSet[string]]::new()
     $runnerSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
     Write-Host "MSI UpgradeCode=$family runner SID=$runnerSid"
-    if ((Test-Path $dbPath) -or [HelpDeskMsi]::Related($family).Length) {
+    if ((Test-Path $legacyDb) -or (Test-Path $dbPath) -or [HelpDeskMsi]::Related($family).Length) {
         throw 'Expected a clean test profile.'
     }
 
@@ -216,7 +242,10 @@ public sealed class HelpDeskMsi {
         if ([version]$row.Version -ne [version]$Release) { throw "Expected $Release, found $($row.Version)." }
     }
     function Install-TestPackage([string]$source, [string]$release) {
-        & $package --type msi --dest target/upgrade --app-image $source --app-version $release @identity
+        # The simulated 1.0.0 must use the original installer without the new hook.
+        $options = @()
+        if ($release -ne '1.0.0') { $options = $migrationOptions }
+        & $package --type msi --dest target/upgrade --app-image $source --app-version $release @identity @options
         if ($LASTEXITCODE -ne 0) { throw "MSI packaging failed for $release" }
         $msi = (Resolve-Path "target/upgrade/ITHelpDesk-$release.msi").Path
         $log = Join-Path $PWD "target/upgrade/$release.log"
@@ -247,8 +276,10 @@ public sealed class HelpDeskMsi {
             Assert-HelpDeskRegistration -Rows $rows -Code $code -Release $release -Sid $runnerSid
             Write-Host "Verified per-user installation $release."
         } catch {
+            $migrationLog = Join-Path $env:TEMP 'ITHelpDesk-migration.log'
+            if (Test-Path $migrationLog) { Get-Content $migrationLog | Write-Host }
             if (Test-Path $log) {
-                Select-String -Path $log -Pattern 'Return value 3|Installation success or error status|FindRelatedProducts|RemoveExistingProducts|ALLUSERS =|MSIINSTALLPERUSER =' |
+                Select-String -Path $log -Pattern 'PreserveHelpDeskDatabase|Return value 3|Installation success or error status|FindRelatedProducts|RemoveExistingProducts|ALLUSERS =|MSIINSTALLPERUSER =' |
                     Select-Object -Last 20 | ForEach-Object { Write-Host $_.Line }
             }
             throw
@@ -260,11 +291,16 @@ public sealed class HelpDeskMsi {
     Install-TestPackage (Resolve-Path 'target/baseline/ITHelpDesk').Path '1.0.0'
     $env:UPGRADE_TEST_SECRET = [guid]::NewGuid().ToString()
     try {
-        & java -cp 'target/input/*' packaging/windows/UpgradeProbe.java seed $dbPath
+        # Only the baseline uses the historical path override. Verification uses the app default.
+        & java "-Dhelpdesk.data=$legacyDir" -cp 'target/input/*' packaging/windows/UpgradeProbe.java seed $legacyDb
         if ($LASTEXITCODE -ne 0) { throw 'Could not create the upgrade fixture.' }
-        $before = (Get-FileHash $dbPath).Hash
+        $before = (Get-FileHash -LiteralPath $legacyDb -Algorithm SHA256).Hash
+        Write-Host "Verified baseline database at $legacyDb. Expect migrated file at $dbPath."
+        if (Test-Path $dbPath) { throw 'Unexpected target database before upgrade.' }
         Install-TestPackage $image $version
-        if ((Get-FileHash $dbPath).Hash -ne $before) { throw 'Installer changed the SQLite file.' }
+        Write-Host "After upgrade: legacy exists=$(Test-Path $legacyDb) data exists=$(Test-Path $dbPath)"
+        if (!(Test-Path -LiteralPath $dbPath -PathType Leaf)) { throw "Missing migrated database: $dbPath" }
+        if ((Get-FileHash -LiteralPath $dbPath -Algorithm SHA256).Hash -ne $before) { throw 'Installer changed the SQLite file.' }
         & java -cp 'target/input/*' packaging/windows/UpgradeProbe.java verify $dbPath
         if ($LASTEXITCODE -ne 0) { throw 'Upgrade data validation failed.' }
     } finally {

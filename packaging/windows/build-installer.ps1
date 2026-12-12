@@ -16,24 +16,46 @@ if ($LASTEXITCODE -ne 0) { throw 'Application image creation failed.' }
 $image = (Resolve-Path 'target/image/ITHelpDesk').Path
 if (!(Test-Path "$image/runtime/bin/server/jvm.dll")) { throw 'Bundled JVM missing.' }
 
-# Use a fresh directory for the smoke check. Never touch the developer's real database.
+# The native launcher can own a different PID from the JavaFX window.
+# Require an application-generated receipt after normal JavaFX shutdown.
 $testData = Join-Path $env:TEMP ("helpdesk-" + [guid]::NewGuid())
-$oldLocal = $env:LOCALAPPDATA
+New-Item -ItemType Directory -Path $testData | Out-Null
+$db = Join-Path $testData 'helpdesk.db'
+$receipt = Join-Path $testData 'passed'
+$start = [System.Diagnostics.ProcessStartInfo]::new()
+$start.FileName = Join-Path $image 'ITHelpDesk.exe'
+$start.WorkingDirectory = $image
+$start.UseShellExecute = $false
+$start.Environment['HELPDESK_SMOKE_DIR'] = $testData
+Write-Host "Testing $($start.FileName) with isolated database $db"
+$proc = $null
 try {
-    $env:LOCALAPPDATA = $testData
-    $proc = Start-Process "$image/ITHelpDesk.exe" -PassThru
-    $db = Join-Path $testData 'ITHelpDesk/helpdesk.db'
-    for ($attempt=0; $attempt -lt 60; $attempt++) {
-        Start-Sleep -Seconds 1
+    $proc = [System.Diagnostics.Process]::Start($start)
+    Write-Host "Launcher PID $($proc.Id)"
+    if (!$proc.WaitForExit(60000)) {
         $proc.Refresh()
-        if ($proc.HasExited) { throw 'Packaged launcher exited unexpectedly.' }
-        if (($proc.MainWindowHandle -ne 0) -and (Test-Path $db) -and ((Get-Item $db).Length -gt 0)) { break }
+        throw "Startup timed out. Launcher window handle=$($proc.MainWindowHandle), database exists=$(Test-Path $db)"
     }
-    if ($attempt -eq 60) { throw 'First window or SQLite file missing.' }
-    if (!$proc.CloseMainWindow() -or !$proc.WaitForExit(15000)) { throw 'Application did not shut down normally.' }
+    Write-Host "Launcher exit code $($proc.ExitCode)"
+    if ($proc.ExitCode -ne 0) { throw "Packaged application failed with exit code $($proc.ExitCode)." }
+    if (!(Test-Path -LiteralPath $receipt -PathType Leaf)) { throw 'Missing JavaFX/SQLite verification receipt.' }
+    if (!(Test-Path -LiteralPath $db -PathType Leaf)) { throw "SQLite database missing at $db" }
+    $size = (Get-Item -LiteralPath $db).Length
+    if ($size -le 0) { throw 'SQLite database is empty.' }
+    Write-Host "Verified application startup and shutdown. SQLite size: $size bytes."
 } finally {
-    $env:LOCALAPPDATA = $oldLocal
-    if ($proc -and !$proc.HasExited) { $proc.Kill() }
+    if ($proc) {
+        if (!$proc.HasExited) { $proc.Kill($true); $null = $proc.WaitForExit(5000) }
+        $proc.Dispose()
+    }
+    foreach ($name in 'startup.log','failure.log') {
+        $log = Join-Path $testData $name
+        if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log | Write-Host }
+    }
+    if (!(Test-Path (Join-Path $testData 'startup.log'))) {
+        Write-Warning 'No Java startup log. Inspect native launcher, JVM loading and application classpath.'
+        Get-Content "$image/app/ITHelpDesk.cfg" -ErrorAction SilentlyContinue | Write-Host
+    }
 }
 & $package --type exe --dest dist --app-image $image --name ITHelpDesk --app-version $version --vendor 'Group 4' --win-per-user-install --win-menu --win-shortcut --win-upgrade-uuid 248df849-45cc-489a-960c-f5ebbc13747d
 if ($LASTEXITCODE -ne 0) { throw 'Installer creation failed.' }

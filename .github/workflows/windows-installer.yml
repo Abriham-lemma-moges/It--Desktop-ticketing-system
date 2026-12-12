@@ -27,14 +27,18 @@ jobs:
           }
           if (!$bin) { throw "WiX 3 required" }
           $bin.DirectoryName >> $env:GITHUB_PATH
-      - name: Verify, build and smoke-test the application image
+      - name: Verify application and Windows upgrade from 1.0.0
+        env:
+          HELPDESK_RUNNER: ${{ runner.environment }}
         shell: pwsh
-        run: ./packaging/windows/build-installer.ps1
+        run: ./packaging/windows/build-installer.ps1 -TestUpgrade
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: windows-test-results
-          path: target/surefire-reports
+          path: |
+            target/surefire-reports
+            target/upgrade/*.log
       - uses: actions/upload-artifact@v4
         with:
           name: ITHelpDesk-Windows-x64

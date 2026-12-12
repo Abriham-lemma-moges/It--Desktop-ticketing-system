@@ -13,7 +13,7 @@ Use a full JDK 17 and Maven 3.9+. Run these commands from the directory containi
 
 ## First use
 
-1. Have the trusted owner launch first. Create the administrator with a unique password of 15–128 characters. Store it securely. There is no built-in recovery password.
+1. Have the trusted owner launch first. Create the administrator with a unique password of 8–128 characters. Store it securely. There is no built-in recovery password.
 2. Register a requester for each student and prospective technician. Usernames allow 3–64 letters, digits, dots, underscores or hyphens.
 3. Sign in as administrator. Open Users & Roles. Choose a technician candidate, select TECHNICIAN, check Active and save.
 4. Use the same OS profile for all application roles. Each Windows user has a separate database. Computers do not synchronize.

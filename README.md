@@ -29,7 +29,13 @@ Alternatively use a Windows x64 build computer with a JDK 17 selected via JAVA_H
 
     ./packaging/windows/build-installer.ps1
 
-Expected output is dist/ITHelpDesk-1.0.0.exe. The installer is unsigned. The professor needs only the resulting installer. Windows build and clean installation remain unverified. See [verification](docs/VERIFICATION.md).
+Output is dist/ITHelpDesk-<version>.exe. The Maven JAR version is independent of the installer version. Local builds default to 1.1.0. For later local builds supply -InstallerVersion with a three-part version higher than every distributed build. Use the same Windows workflow file for releases to preserve its run counter. Actions starts at 1.1.1 and allocates 100 build numbers per run for retries, increasing the minor component every 600 runs. A retry of an older run stays below more recent runs. Distribute the latest run only.
+
+Close all copies and back up the data directory before upgrading. Run the newer installer under the same Windows account. Keep the original per-user scope and upgrade UUID. Do not uninstall or delete the data folder first. A repeated installation of the same version can still return Windows error 1638.
+
+The Windows workflow checks an MSI upgrade from a reconstructed 1.0.0 package using the current payload. It checks one registered installation, an unchanged database checksum and administrator login with ticket history. It runs only on a disposable hosted runner. This does not test the original historical EXE or interactive installer dialogs.
+
+The installer is unsigned. The professor needs only the resulting installer. Windows build and clean installation remain unverified. See [verification](docs/VERIFICATION.md).
 
 ## Backup
 

@@ -28,18 +28,20 @@ $identity = @('--name','ITHelpDesk','--vendor','Group 4','--win-per-user-install
               '--win-menu','--win-shortcut','--win-upgrade-uuid',$upgradeId)
 
 # MSI compares three numeric fields (255.255.65535 maximum).
+# NEXUS APEX local release 1.4.0; hosted builds must upgrade it.
 # Reserve 100 attempts per run and roll over every 600 runs.
+$baseMinor = 4
 if ($env:GITHUB_ACTIONS -eq 'true') {
     $run = [long]$env:GITHUB_RUN_NUMBER
     $attempt = [int]$env:GITHUB_RUN_ATTEMPT
     if ($run -lt 1 -or $attempt -lt 1 -or $attempt -gt 100) { throw 'Invalid Actions run or attempt.' }
-    $minor = 1 + [math]::Floor(($run - 1) / 600)
+    $minor = $baseMinor + [math]::Floor(($run - 1) / 600)
     $build = (($run - 1) % 600) * 100 + $attempt
     $version = "1.$minor.$build"
 } elseif ($InstallerVersion) {
     $version = $InstallerVersion
 } else {
-    $version = $jarVersion
+    $version = "1.$baseMinor.0"
 }
 if ($version -notmatch '^(0|[1-9][0-9]{0,2})[.](0|[1-9][0-9]{0,2})[.](0|[1-9][0-9]{0,4})$' -or
     [version]$version -le [version]'1.0.0' -or ([version]$version).Major -gt 255 -or

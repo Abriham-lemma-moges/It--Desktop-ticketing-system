@@ -61,6 +61,8 @@ public final class WorkspaceController {
     @FXML private void initialize() {
         feedback.getStyleClass().add("feedback");
         feedback.setWrapText(true);
+        feedback.managedProperty().bind(feedback.textProperty().isNotEmpty());
+        feedback.visibleProperty().bind(feedback.managedProperty());
         root.setBottom(feedback);
         startDatabase();
     }
@@ -138,24 +140,84 @@ public final class WorkspaceController {
             });
         };
         submit.setOnAction(event -> submitForm.run());
-        VBox card = panel();
-        card.getChildren().addAll(DashboardView.diamond(), label(Main.APP_NAME, "brand"),
-                label(setup ? "Set up your administrator" : registration ? "Create your account" : "Welcome back", "heading"),
-                field("Username", username));
-        if (registration) card.getChildren().addAll(field("Full name", name), field("Email", email));
-        card.getChildren().add(password.field(registration ? "Password (8–128 characters)" : "Password"));
-        if (registration) card.getChildren().add(confirmation.field("Confirm password"));
+        VBox card = new VBox(10);
+        card.getStyleClass().add("auth-panel");
+        HBox compactBrand = new HBox(10, DashboardView.diamond(), label("NEXUS APEX", "auth-compact-brand"));
+        compactBrand.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        Label heading = DashboardView.text(setup ? "Set up your administrator"
+                : registration ? "Create your account" : "Welcome back", "auth-heading");
+        Label instruction = DashboardView.text(setup ? "Create the first administrator account."
+                : registration ? "Register to submit and track support requests."
+                : "Sign in to your IT help desk workspace.", "auth-instruction");
+        VBox formTitle = new VBox(5, heading, instruction);
+        formTitle.getStyleClass().add("auth-form-title");
+        card.getChildren().addAll(compactBrand, formTitle, authField(CoreVisuals.Icon.USER, field("Username", username)));
+        if (registration) card.getChildren().addAll(authField(CoreVisuals.Icon.PROFILE, field("Full name", name)),
+                authField(CoreVisuals.Icon.MAIL, field("Email", email)));
+        card.getChildren().add(authField(CoreVisuals.Icon.LOCK, password.field(registration ? "Password (8–128 characters)" : "Password")));
+        if (registration) card.getChildren().add(authField(CoreVisuals.Icon.LOCK, confirmation.field("Confirm password")));
         card.getChildren().add(submit);
-        if (!setup) card.getChildren().add(
-                button(registration ? "Back to sign in" : "Create a requester account", () -> login(!registration)));
-        card.setMaxWidth(430);
+        if (!setup) {
+            Button alternate = button(registration ? "Back to sign in" : "Create a requester account",
+                    () -> login(!registration));
+            alternate.getStyleClass().add("auth-alternate");
+            card.getChildren().add(alternate);
+        }
+        card.setMinWidth(0);
+        card.setPrefWidth(438);
+        card.setMaxWidth(438);
         card.setMaxHeight(Region.USE_PREF_SIZE);
-        StackPane wrap = new StackPane(card);
+
+        HBox brand = new HBox(13, CoreVisuals.mark(), label("NEXUS APEX", "auth-wordmark"));
+        brand.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        VBox brandPlate = new VBox(6, brand, DashboardView.text("IT Help Desk Ticketing System", "auth-product"),
+                DashboardView.text("Network  ·  Support  ·  Service  ·  Resolution", "auth-workflow"));
+        brandPlate.getStyleClass().add("core-brand-plate");
+        brandPlate.setMaxWidth(560);
+        Region space = new Region();
+        VBox.setVgrow(space, javafx.scene.layout.Priority.ALWAYS);
+        VBox pathway = new VBox(7, DashboardView.text("Network Intelligence Core", "core-caption"),
+                CoreVisuals.workflow());
+        pathway.setMaxWidth(560);
+        pathway.getStyleClass().add("core-pathway");
+        VBox identity = new VBox(14, brandPlate, space, pathway);
+        identity.setAlignment(javafx.geometry.Pos.TOP_LEFT);
+        identity.setMinWidth(0);
+        identity.setPrefWidth(560);
+        identity.setMaxHeight(Double.MAX_VALUE);
+        HBox.setHgrow(identity, javafx.scene.layout.Priority.ALWAYS);
+        HBox layout = new HBox(44, identity, card);
+        layout.setAlignment(javafx.geometry.Pos.CENTER);
+        layout.setMinWidth(0);
+        layout.setMaxWidth(1250);
+        layout.setMaxHeight(Double.MAX_VALUE);
+        layout.getStyleClass().add("auth-layout");
+
+        Region scrim = new Region();
+        scrim.setMouseTransparent(true);
+        scrim.getStyleClass().add("auth-scrim");
+        StackPane wrap = new StackPane(scrim, layout);
         wrap.getStyleClass().add("auth-backdrop");
-        wrap.setPadding(new Insets(24));
+        wrap.setMinWidth(0);
+        var wide = wrap.widthProperty().greaterThanOrEqualTo(880);
+        card.minWidthProperty().bind(javafx.beans.binding.Bindings.when(wide).then(400).otherwise(0));
+        pathway.visibleProperty().bind(wrap.widthProperty().greaterThanOrEqualTo(1040));
+        pathway.managedProperty().bind(pathway.visibleProperty());
+        identity.visibleProperty().bind(wide);
+        identity.managedProperty().bind(wide);
+        compactBrand.visibleProperty().bind(wide.not());
+        compactBrand.managedProperty().bind(wide.not());
+        wide.addListener((obs, wasWide, isWide) -> {
+            if (isWide) scrim.getStyleClass().remove("auth-scrim-compact");
+            else scrim.getStyleClass().add("auth-scrim-compact");
+        });
+        scrim.getStyleClass().add("auth-scrim-compact");
+
         ScrollPane scroll = new ScrollPane(wrap);
+        scroll.getStyleClass().add("auth-scroll");
         scroll.setFitToWidth(true);
         scroll.setFitToHeight(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.setPannable(true);
         root.setCenter(scroll);
     }
@@ -168,9 +230,15 @@ public final class WorkspaceController {
         };
         VBox sidebar = new VBox(5);
         sidebar.getStyleClass().add("sidebar");
-        HBox brand = new HBox(10, DashboardView.diamond(), DashboardView.text(Main.APP_NAME, "brand"));
+        VBox wordmark = new VBox(1, label("NEXUS APEX", "brand"),
+                label("IT Help Desk System", "brand-caption"));
+        HBox brand = new HBox(8, DashboardView.diamond(), wordmark);
         brand.getStyleClass().add("sidebar-brand");
-        sidebar.getChildren().addAll(brand, route("Dashboard", this::dashboard));
+        Label name = DashboardView.text(actor.fullName(), "identity-name");
+        Label role = label(DashboardView.role(actor.role()), "identity-role");
+        VBox identity = new VBox(3, name, role, label("Local workspace", "muted"));
+        identity.getStyleClass().add("identity");
+        sidebar.getChildren().addAll(brand, identity, route("Dashboard", this::dashboard));
         if (actor.role() != Role.TECHNICIAN) sidebar.getChildren().add(route("Create Ticket", () -> editor(null)));
         sidebar.getChildren().add(route(queueName, this::queue));
         if (actor.role() == Role.ADMIN) sidebar.getChildren().addAll(route("My Tickets", () -> queue("", true)),
@@ -179,6 +247,11 @@ public final class WorkspaceController {
         sidebar.getChildren().add(route("Knowledge Base", this::help));
         if (actor.role() == Role.ADMIN) sidebar.getChildren().add(route("Audit Log", () -> activity(false)));
         sidebar.getChildren().addAll(route("Settings", this::settings), button("Sign out", this::signOut));
+        Region spacer = new Region();
+        VBox.setVgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
+        InfrastructureView sidebarArt = new InfrastructureView();
+        sidebarArt.setPrefSize(180, 87);
+        sidebar.getChildren().addAll(spacer, sidebarArt);
         ScrollPane nav = new ScrollPane(sidebar);
         nav.getStyleClass().add("sidebar-scroll");
         nav.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -254,8 +327,14 @@ public final class WorkspaceController {
             refreshUnread(data.activity());
             TableView<SupportTicket> latest = ticketTable();
             latest.setItems(FXCollections.observableArrayList(data.rows().stream().limit(5).toList()));
-            latest.setPrefHeight(235);
-            DashboardView.render(content, actor, data, latest, this::queue, this::openTicket, analytics);
+            latest.setPrefHeight(224);
+            // The dashboard is a summary; the full queue retains all columns.
+            latest.getColumns().get(2).setVisible(false);
+            double[] recentWidths = {60, 115, 0, 72, 67, 87, 97, 55};
+            for (int i = 0; i < recentWidths.length; i++) {
+                latest.getColumns().get(i).setMinWidth(recentWidths[i]);
+            }
+            DashboardView.render(content, actor, data, latest, this::queue, () -> editor(null), this::openTicket, analytics);
         });
     }
 
@@ -384,6 +463,7 @@ public final class WorkspaceController {
         TableView<SupportTicket> table = new TableView<>();
         table.setPlaceholder(new Label("No matching tickets."));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        table.setMinWidth(0);
         TableColumn<SupportTicket, Number> id = new TableColumn<>("Ticket ID");
         id.setCellValueFactory(cell -> new javafx.beans.property.ReadOnlyLongWrapper(cell.getValue().id()));
         id.setCellFactory(col -> new TableCell<>() {
@@ -426,6 +506,10 @@ public final class WorkspaceController {
         table.getColumns().setAll(List.of(id, column("Title", SupportTicket::title),
                 column("Requester", SupportTicket::requester), column("Category", SupportTicket::category),
                 urgency, state, created, actions));
+        double[] minimumWidths = {70, 138, 95, 85, 78, 95, 125, 65};
+        for (int i = 0; i < minimumWidths.length; i++) {
+            table.getColumns().get(i).setMinWidth(minimumWidths[i]);
+        }
         if (compact) table.setFixedCellSize(30);
         return table;
     }
@@ -472,25 +556,34 @@ public final class WorkspaceController {
                 refreshDetail(id);
             });
         });
-        content.getChildren().addAll(field("Title", title), field("Description", description),
+        VBox form = panel();
+        form.getStyleClass().add("form-card");
+        form.getChildren().addAll(field("Title", title), field("Description", description),
                 field("Category", category), field("Priority", priority), save);
+        content.getChildren().add(form);
     }
 
     private void detail(SupportTicket ticket) {
         work(() -> tickets.history(ticket.id()), history -> {
             VBox content = page("#" + ticket.id() + " · " + ticket.title());
-            Label summary = new Label(ticket.description());
-            summary.setWrapText(true);
-            content.getChildren().addAll(button("Back to tickets", this::queue),
-                    new Label(ticket.status() + " · " + ticket.priority() + " · " + ticket.category()),
+            Label summary = DashboardView.text(ticket.description(), "ticket-description");
+            Label status = label(ticket.status().toString(), "badge");
+            status.getStyleClass().add("status-" + ticket.status().name().toLowerCase(Locale.ROOT));
+            Label urgency = label(ticket.priority().toString(), "badge");
+            urgency.getStyleClass().add("priority-" + ticket.priority().name().toLowerCase(Locale.ROOT));
+            FlowPane metadata = new FlowPane(9, 6, status, urgency, label(ticket.category(), "muted"));
+            VBox overview = DashboardView.panel("Ticket details");
+            overview.getChildren().addAll(metadata,
                     new Label("Technician: " + Objects.toString(ticket.technician(), "Unassigned")),
-                    new Label("Created " + DATE.format(ticket.created()) + " · Updated " + DATE.format(ticket.updated())),
+                    DashboardView.text("Created " + DATE.format(ticket.created()) + " · Updated " + DATE.format(ticket.updated()), "muted"),
                     summary);
-            if (TicketService.canEdit(actor, ticket)) content.getChildren().add(button("Edit details", () -> editor(ticket)));
+            FlowPane actions = new FlowPane(8, 8);
+            content.getChildren().addAll(button("Back to tickets", this::queue), overview, actions);
+            if (TicketService.canEdit(actor, ticket)) actions.getChildren().add(button("Edit details", () -> editor(ticket)));
             Ticket domain = Ticket.from(ticket);
             User user = User.from(actor);
             if (domain.canAssign(user)) {
-                content.getChildren().addAll(button("Assign technician", () -> assign(ticket)),
+                actions.getChildren().addAll(button("Assign technician", () -> assign(ticket)),
                         button(ticket.assigneeId() == null ? "Assign least busy technician" : "Reassign to least busy alternative", () -> work(() -> {
                             tickets.autoAssign(ticket);
                             return null;
@@ -499,20 +592,22 @@ public final class WorkspaceController {
             for (Status target : Status.values()) {
                 if (domain.permits(user, target)) {
                     String action = target == Status.OPEN ? "Reopen" : target == Status.CLOSED ? "Close ticket" : "Move to " + target;
-                    content.getChildren().add(button(action, () -> transition(ticket, target)));
+                    actions.getChildren().add(button(action, () -> transition(ticket, target)));
                 }
             }
-            content.getChildren().add(label("Activity", "subheading"));
+            VBox timeline = DashboardView.panel("Activity");
+            content.getChildren().add(timeline);
             history.forEach(entry -> {
                 Label line = new Label(entry);
                 line.setWrapText(true);
-                content.getChildren().add(line);
+                line.getStyleClass().add("history-entry");
+                timeline.getChildren().add(line);
             });
             if (ticket.status() != Status.CLOSED) {
                 TextArea comment = new TextArea();
                 comment.setPrefRowCount(2);
                 comment.setWrapText(true);
-                content.getChildren().addAll(field("Comment", comment), button("Add comment", () -> {
+                timeline.getChildren().addAll(field("Comment", comment), button("Add comment", () -> {
                     String value = comment.getText();
                     work(() -> { tickets.comment(ticket, value); return null; }, ignored -> refreshDetail(ticket.id()));
                 }));
@@ -657,8 +752,10 @@ public final class WorkspaceController {
         VBox content = new VBox(14);
         if (title != null) content.getChildren().add(label(title, "heading"));
         content.getStyleClass().add("page");
+        content.setMinWidth(0);
         ScrollPane scroll = new ScrollPane(content);
         scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         root.setCenter(scroll);
         return content;
     }
@@ -674,6 +771,15 @@ public final class WorkspaceController {
         box.getStyleClass().add("metric");
         box.getChildren().addAll(new Label(title), label(Long.toString(count), "number"));
         return box;
+    }
+
+    private static HBox authField(CoreVisuals.Icon icon, VBox field) {
+        HBox row = new HBox(9, CoreVisuals.icon(icon), field);
+        row.getStyleClass().add("auth-field-row");
+        row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        field.setMinWidth(0);
+        HBox.setHgrow(field, javafx.scene.layout.Priority.ALWAYS);
+        return row;
     }
 
     private static VBox field(String title, Control control) {

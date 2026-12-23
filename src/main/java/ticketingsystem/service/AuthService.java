@@ -14,6 +14,9 @@ import java.util.Locale;
 import java.util.List;
 
 public final class AuthService {
+    private static final int MIN_PASSWORD_LENGTH = 8;
+    private static final int MAX_PASSWORD_LENGTH = 128;
+    public static final String PASSWORD_LENGTH_HINT = MIN_PASSWORD_LENGTH + "–" + MAX_PASSWORD_LENGTH + " characters";
     private static final Duration IDLE_TIMEOUT = Duration.ofMinutes(30);
     private final UserRepository users = new UserRepository();
     private final PasswordHasher passwords = new PasswordHasher();
@@ -25,7 +28,7 @@ public final class AuthService {
     public synchronized Account login(String username, char[] password) throws SQLException {
         logout();
         if (Instant.now().isBefore(nextAttempt)) throw new IllegalArgumentException("Wait a moment before trying again.");
-        if (password.length > 128) throw new IllegalArgumentException("Invalid username or password.");
+        validatePasswordLength(password);
         var credential = users.findCredential(username.strip());
         boolean valid = passwords.verify(password, credential == null ? dummyHash : credential.hash());
         if (!valid || credential == null || !credential.account().active()) {
@@ -68,8 +71,7 @@ public final class AuthService {
         if (!username.strip().matches("[a-zA-Z0-9_.-]{3,64}"))
             throw new IllegalArgumentException("Use 3–64 letters, digits, dots, dashes, or underscores for your username.");
         validateProfile(name, email);
-        if (password.length < 8 || password.length > 128)
-            throw new IllegalArgumentException("Use a password of 8–128 characters.");
+        validatePasswordLength(password);
         try {
             users.register(username.strip(), name.strip(), normalizeEmail(email), passwords.hash(password), bootstrap);
         } catch (SQLException e) {
@@ -110,6 +112,11 @@ public final class AuthService {
         Account actor = requireAccount();
         if (actor.role() != Role.ADMIN) throw new UnauthorizedActionException("Administrator access required.");
         return actor;
+    }
+
+    private static void validatePasswordLength(char[] password) {
+        if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH)
+            throw new IllegalArgumentException("Use a password of " + PASSWORD_LENGTH_HINT + ".");
     }
 
     private static void validateProfile(String name, String email) {

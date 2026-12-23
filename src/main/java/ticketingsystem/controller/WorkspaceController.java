@@ -154,7 +154,8 @@ public final class WorkspaceController {
         card.getChildren().addAll(compactBrand, formTitle, authField(CoreVisuals.Icon.USER, field("Username", username)));
         if (registration) card.getChildren().addAll(authField(CoreVisuals.Icon.PROFILE, field("Full name", name)),
                 authField(CoreVisuals.Icon.MAIL, field("Email", email)));
-        card.getChildren().add(authField(CoreVisuals.Icon.LOCK, password.field(registration ? "Password (8–128 characters)" : "Password")));
+        card.getChildren().add(authField(CoreVisuals.Icon.LOCK,
+                password.field("Password (" + AuthService.PASSWORD_LENGTH_HINT + ")")));
         if (registration) card.getChildren().add(authField(CoreVisuals.Icon.LOCK, confirmation.field("Confirm password")));
         card.getChildren().add(submit);
         if (!setup) {

@@ -33,6 +33,8 @@ class PasswordBoundaryTest {
         assertThrows(IllegalArgumentException.class,
                 () -> auth.bootstrap("owner", "Owner", "owner@example.org", password));
         auth.bootstrap("owner", "Owner", "owner@example.org", "x".repeat(20).toCharArray());
+        var error = assertThrows(IllegalArgumentException.class, () -> auth.login("owner", password));
+        assertEquals("Use a password of 8–128 characters.", error.getMessage());
         assertThrows(IllegalArgumentException.class,
                 () -> auth.register("student", "Student", "student@example.org", password));
     }

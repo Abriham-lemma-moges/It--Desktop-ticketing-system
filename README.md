@@ -1,5 +1,4 @@
-Ticket Manager Module (adimasu-fanta/ticket-manager)
-
+Ticket Manager Module 
 
 Overview
 

@@ -11,9 +11,6 @@ Key Features Implemented
 • Ticket Display: Format and display ticket details in the application.
 • Main JavaFX Application: Provides the primary JavaFX application entry point (src/ticketingsystem) to launch the desktop interface.
 
-Files & Structure
-
-Show Code
 
 Testing
 

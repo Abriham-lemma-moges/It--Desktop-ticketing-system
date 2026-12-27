@@ -562,10 +562,6 @@
 /* Live ticket operations. Artwork is illustrative; every displayed count is scoped to the signed-in role. */
 .core-hero {
     -fx-background-color: #0c2441;
-    -fx-background-image: url("../art/nexus-core-dashboard.png");
-    -fx-background-size: cover;
-    -fx-background-position: center center;
-    -fx-background-repeat: no-repeat;
     -fx-background-radius: 11;
     -fx-border-radius: 11;
     -fx-border-color: linear-gradient(to right, #53caee, #3e6caa 58%, #8c77ca);
@@ -573,10 +569,15 @@
     -fx-padding: 0;
 }
 .core-hero-shade {
+    -fx-background-image: url("../art/nexus-core-dashboard.png");
+    -fx-background-size: auto 100%;
+    -fx-background-position: right center;
+    -fx-background-repeat: no-repeat;
     -fx-background-color: linear-gradient(to right, #0b2039ee 0%, #0e2747dd 29%, #102a4c55 47%, transparent 72%);
     -fx-background-radius: 10;
 }
 .core-hero-shade-compact {
+    -fx-background-image: none;
     -fx-background-color: linear-gradient(to right, #0b2039f5, #102b48e5);
 }
 .core-hero { -fx-min-height: 120; }

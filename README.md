@@ -12,27 +12,28 @@ The IT Help Desk Ticketing System is a Java-based desktop application designed t
 
 The system provides dedicated workspaces for administrators, technicians and requesters, with role-based access control, automated ticket assignment, deadline tracking and database management.
 
-The application operates offline using a local SQLite database.
+The application operates offline using a local SQLite database without requiring an external database server.
 
 ## Download the Application
 
 - [Windows Installer v1.5.0](https://github.com/Abriham-lemma-moges/It--Desktop-ticketing-system/releases/download/v1.5.0/ITHelpDesk-1.5.0.exe)
 - [Portable Application v1.5.0](https://github.com/Abriham-lemma-moges/It--Desktop-ticketing-system/releases/download/v1.5.0/ITHelpDesk-1.5.0-portable.zip)
-- [Release Page](https://github.com/Abriham-lemma-moges/It--Desktop-ticketing-system/releases/tag/v1.5.0)
+- [GitHub Release Page](https://github.com/Abriham-lemma-moges/It--Desktop-ticketing-system/releases/tag/v1.5.0)
 
-The Windows packages include the required Java runtime, JavaFX and SQLite components. A separate Java installation is not required.
+The Windows x64 packages include Java, JavaFX and SQLite. No separate Java installation is required.
 
 ## Main Features
 
 - Secure authentication and account registration
-- Administrator, technician and requester dashboards
+- Dedicated role-based dashboards
+- User and role management
 - Ticket creation, assignment and reassignment
 - Automated technician assignment
 - Ticket priority and status management
 - Service Level Agreement (SLA) deadline tracking
 - Overdue ticket identification
 - Ticket search and filtering
-- Dashboard statistics and charts
+- Interactive dashboard statistics and charts
 - Notifications and ticket activity history
 - Category management
 - CSV report export
@@ -62,25 +63,32 @@ The Windows packages include the required Java runtime, JavaFX and SQLite compon
 | Git and GitHub | Version control and collaboration |
 | WiX and JPackage | Windows application packaging |
 
-## Object-Oriented Programming
+## Object-Oriented Programming Concepts
 
-The application demonstrates the four fundamental principles of OOP:
+The application demonstrates the four fundamental principles of object-oriented programming:
 
-- **Encapsulation:** Protects object state and controls access through methods.
-- **Inheritance:** Supports specialized user and ticket classes.
-- **Abstraction:** Defines shared responsibilities through abstract classes and interfaces.
-- **Polymorphism:** Enables different implementations of user permissions and ticket behavior.
+### Encapsulation
+Protects object state and controls access to data through methods.
 
-Additional Java concepts include:
+### Inheritance
+Enables specialized user and ticket classes to inherit common properties and behavior from parent classes.
+
+### Abstraction
+Defines shared responsibilities through abstract classes and interfaces.
+
+### Polymorphism
+Allows different user and ticket subclasses to provide specialized implementations of common methods.
+
+Additional Java concepts implemented include:
 
 - Method overloading and overriding
+- Abstract classes and interfaces
 - Generics and collections
 - Exception handling
 - Enumerations
-- Interfaces and abstract classes
 - Composition
 - Multithreading
-- JDBC transactions
+- JDBC database transactions
 
 ## System Architecture
 
@@ -98,7 +106,7 @@ JavaFX User Interface
        SQLite
 ```
 
-This separation improves maintainability, testability and organization of the source code.
+This architecture separates interface presentation, business logic and database operations to improve maintainability, testability and code organization.
 
 ## Installation
 
@@ -111,7 +119,7 @@ This separation improves maintainability, testability and organization of the so
 
 The installer is unsigned. The portable edition is also available for evaluation.
 
-### Portable Edition
+### Portable Application
 
 1. Download the portable ZIP archive.
 2. Extract the entire archive.
@@ -120,35 +128,33 @@ The installer is unsigned. The portable edition is also available for evaluation
 
 ## Getting Started
 
-1. Create the administrator account during first launch.
+1. Create the administrator account during the first launch.
 2. Register requester accounts.
 3. Sign in as administrator.
-4. Open Users & Roles to designate technicians.
-5. Create, assign and manage support tickets.
-
-Passwords must contain between 8 and 128 characters.
+4. Open Users & Roles to assign technician privileges.
+5. Create, assign, track and resolve support tickets.
 
 ## Running from Source
 
-Requirements:
+### Requirements
 
 - JDK 17
 - Maven 3.9 or later
 
-Clone the repository:
+### Clone the Repository
 
 ```bash
 git clone https://github.com/Abriham-lemma-moges/It--Desktop-ticketing-system.git
 cd It--Desktop-ticketing-system
 ```
 
-Build and test:
+### Build and Test
 
 ```bash
 mvn clean verify
 ```
 
-Launch the application:
+### Launch the Application
 
 ```bash
 mvn javafx:run
@@ -163,39 +169,40 @@ Testing covers:
 - Authentication and password validation
 - Role-based access control
 - Ticket creation and assignment
+- Ticket priority validation
 - Ticket lifecycle transitions
 - Concurrent database updates
 - SLA deadline calculations
+- Notification visibility
 - Database backup and recovery
-- JavaFX interface behavior
+- JavaFX interface functionality
 
-The portable application passed startup verification. Full clean-installation and upgrade verification of the v1.5.0 installer remains pending.
+The portable application passed startup verification. Complete clean-installation and upgrade verification of the v1.5.0 installer remains pending.
 
 ## Database and Security
 
-Windows application data is stored at:
+The application uses SQLite for persistent local data storage.
+
+On Windows, the database is located at:
 
 ```text
 %LOCALAPPDATA%\ITHelpDeskData\helpdesk.db
 ```
 
-Passwords are protected using salted PBKDF2-HMAC-SHA256 hashing.
+Security and data management features include:
 
-Administrators can create and restore compatible SQLite backups from Settings.
+- Salted PBKDF2-HMAC-SHA256 password hashing
+- Role-based authorization
+- Input validation
+- Prepared SQL statements
+- Database transactions
+- Administrator-controlled backup and recovery
 
-The system operates offline. Different computers and Windows user profiles maintain separate databases and do not automatically synchronize.
-
-Close the application and back up existing data before upgrading.
-
-## Project Documentation
-
-- [Project Defense Guide](docs/DEFENSE.md)
-- [Release Notes](docs/RELEASE-1.5.0.md)
-- [Verification](docs/VERIFICATION.md)
+The application operates offline. Different computers and Windows user profiles maintain independent databases without automatic synchronization.
 
 ## Development Team
 
-**Group 4**
+### Group 4
 
 - Abriham Lemma
 - Kenenisa Temesgen
@@ -205,7 +212,9 @@ Close the application and back up existing data before upgrading.
 
 ## Project Status
 
-Version 1.5.0 — Academic project release.
+**Version:** 1.5.0  
+**Release:** Academic Project Release  
+**Platform:** Windows x64
 
 Developed as part of the Object-Oriented Programming course,
 Department of Space Science and Engineering.

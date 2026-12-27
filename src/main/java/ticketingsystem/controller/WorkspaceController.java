@@ -196,9 +196,9 @@ public final class WorkspaceController {
         layout.setMaxHeight(Double.MAX_VALUE);
         layout.getStyleClass().add("auth-layout");
 
-        Region scrim = new Region();
+        Region scrim = new AuthGeometry();
         scrim.setMouseTransparent(true);
-        scrim.getStyleClass().add("auth-scrim");
+
         StackPane wrap = new StackPane(scrim, layout);
         wrap.getStyleClass().add("auth-backdrop");
         wrap.setMinWidth(0);
@@ -210,11 +210,6 @@ public final class WorkspaceController {
         identity.managedProperty().bind(wide);
         compactBrand.visibleProperty().bind(wide.not());
         compactBrand.managedProperty().bind(wide.not());
-        wide.addListener((obs, wasWide, isWide) -> {
-            if (isWide) scrim.getStyleClass().remove("auth-scrim-compact");
-            else scrim.getStyleClass().add("auth-scrim-compact");
-        });
-        scrim.getStyleClass().add("auth-scrim-compact");
 
         ScrollPane scroll = new ScrollPane(wrap);
         scroll.getStyleClass().add("auth-scroll");

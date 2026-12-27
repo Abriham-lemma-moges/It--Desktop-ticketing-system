@@ -382,18 +382,6 @@
 }
 .auth-backdrop {
     -fx-background-color: #152b48;
-    -fx-background-image: url("../art/nexus-core-auth.png");
-    -fx-background-position: center center;
-    -fx-background-size: cover;
-    -fx-background-repeat: no-repeat;
-}
-.auth-scrim {
-    -fx-background-color:
-        linear-gradient(to bottom, #10243caa 0%, #122b4812 31%, transparent 67%, #10243d77 100%),
-        linear-gradient(to right, #10223b22 0%, transparent 38%, #12294433 56%, #13294299 100%);
-}
-.auth-scrim-compact {
-    -fx-background-color: radial-gradient(center 50% 45%, radius 85%, #1a3552b8, #14283de6);
 }
 .auth-layout {
     -fx-padding: 24 52;
@@ -489,15 +477,7 @@
 .auth-panel .button:focused { -fx-border-color: #c3f2ff; }
 /* 1.4 — Network Intelligence Core: native controls above full-bleed infrastructure. */
 .auth-backdrop {
-    -fx-background-color: #0c2441;
-}
-.auth-scrim {
-    -fx-background-color:
-        linear-gradient(to bottom, #0a1b3455 0%, transparent 33%, transparent 72%, #0b1d3b66 100%),
-        linear-gradient(to right, transparent 0%, transparent 46%, #0e23482c 60%, #0b1e3c88 100%);
-}
-.auth-scrim-compact {
-    -fx-background-color: radial-gradient(center 50% 50%, radius 86%, #173654bb, #10233be8);
+    -fx-background-color: radial-gradient(center 50% 52%, radius 67%, #193e59 0%, #10243a 55%, #0a1527 100%);
 }
 .auth-layout { -fx-padding: 20 30; }
 .core-brand-plate {

@@ -158,6 +158,38 @@ class OfflineWorkflowTest {
         assertFalse(SlaPolicy.isOverdue(original, SlaPolicy.deadline(updated).plusMillis(1)));
     }
 
+    @Test void concurrentEditorsCannotBothCommitTheSameVersion() throws Exception {
+        long id = desk.create("Printer", "Paper jam", "Hardware", Priority.MEDIUM);
+        SupportTicket snapshot = row(id);
+        var other = new AuthService();
+        other.login("owner", password);
+        var secondDesk = new TicketService(other);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var writes = new ArrayList<java.util.concurrent.Future<Boolean>>();
+            for (TicketService service : List.of(desk, secondDesk)) {
+                writes.add(pool.submit(() -> {
+                    start.await();
+                    try {
+                        service.comment(snapshot, "Concurrent update");
+                        return true;
+                    } catch (IllegalArgumentException stale) {
+                        assertTrue(stale.getMessage().contains("Refresh"));
+                        return false;
+                    }
+                }));
+            }
+            start.countDown();
+            assertNotEquals(writes.get(0).get(15, java.util.concurrent.TimeUnit.SECONDS),
+                    writes.get(1).get(15, java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals(snapshot.version() + 1, row(id).version());
+            assertEquals(1, desk.history(id).stream().filter(line -> line.contains("Concurrent update")).count());
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
     @Test void authenticationAndAccess() throws Exception {
         assertThrows(IllegalArgumentException.class, () -> auth.bootstrap("again", "Owner", "again@example.org", password));
         long id = add("student", Role.USER);

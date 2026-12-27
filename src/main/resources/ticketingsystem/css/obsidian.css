@@ -582,6 +582,7 @@
 .core-hero > VBox { -fx-padding: 18 0 18 22; }
 .core-hero .hero-role { -fx-text-fill: #80d5f9; -fx-font-size: 12px; }
 .core-hero .hero-title { -fx-font-size: 30px; -fx-text-fill: #f2f9ff; }
+.core-hero .admin-heading { -fx-font-size: 33px; -fx-font-weight: bold; }
 .core-hero .hero-subtitle { -fx-font-size: 15px; -fx-text-fill: #cbe2f7; }
 .core-hero .hero-description { -fx-text-fill: #c1d9eb; -fx-font-size: 13px; }
 .metrics {

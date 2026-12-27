@@ -74,6 +74,75 @@ class OfflineWorkflowTest {
         }
     }
 
+    @Test void reassignmentTransfersAccessAndPreservesTheTicketAndHistory() throws Exception {
+        long first = add("first", Role.TECHNICIAN);
+        long second = add("second", Role.TECHNICIAN);
+        add("student", Role.USER);
+        login("student");
+        long id = desk.create("Lab outage", "No connectivity", "Network", Priority.HIGH);
+        login("owner");
+        desk.assign(row(id), first);
+        login("first");
+        desk.transition(row(id), Status.IN_PROGRESS, "");
+        desk.comment(row(id), "Checked the switch");
+        SupportTicket before = row(id);
+        List<String> history = desk.history(id);
+        assertThrows(UnauthorizedActionException.class, () -> desk.assign(before, second));
+        login("student");
+        assertThrows(UnauthorizedActionException.class, () -> desk.assign(before, second));
+
+        Account admin = login("owner");
+        assertEquals(before, row(id));
+        assertEquals(history, desk.history(id));
+        desk.assign(before, second);
+        SupportTicket after = row(id);
+        assertEquals(new SupportTicket(id, before.requesterId(), second, "second", before.requester(),
+                before.title(), before.description(), before.category(), before.priority(), Status.ASSIGNED,
+                before.created(), after.updated(), before.resolved(), before.version() + 1, before.type()), after);
+        List<String> updated = desk.history(id);
+        assertEquals(history.size() + 2, updated.size());
+        assertEquals(history, updated.subList(0, history.size()));
+        assertTrue(updated.get(history.size()).endsWith("Assigned to technician #" + second));
+        List<TicketActivity> audit = desk.auditLog();
+        assertEquals(List.of("STATUS", "ASSIGNED"), audit.stream().limit(2).map(TicketActivity::kind).toList());
+        verifyReassignmentEvents(id, admin.id(), first, second);
+
+        login("first");
+        assertTrue(desk.list().isEmpty());
+        assertTrue(desk.activity().isEmpty());
+        assertThrows(UnauthorizedActionException.class, () -> desk.history(id));
+        assertThrows(UnauthorizedActionException.class, () -> desk.comment(before, "Stale access"));
+        login("student");
+        assertEquals(audit, desk.activity());
+        login("second");
+        assertEquals(after, row(id));
+        assertEquals(updated, desk.history(id));
+        assertEquals(audit, desk.activity());
+        desk.transition(after, Status.IN_PROGRESS, "");
+        assertEquals(Status.IN_PROGRESS, row(id).status());
+    }
+
+    private void verifyReassignmentEvents(long ticketId, long admin, long first, long second) throws SQLException {
+        try (var connection = DatabaseConnection.getConnection();
+             var query = connection.prepareStatement("""
+                     SELECT actor_id, kind, old_status, new_status, old_assignee_id, new_assignee_id
+                     FROM ticket_events WHERE ticket_id=? ORDER BY id DESC LIMIT 2
+                     """)) {
+            query.setLong(1, ticketId);
+            try (var events = query.executeQuery()) {
+                for (String kind : List.of("STATUS", "ASSIGNED")) {
+                    assertTrue(events.next());
+                    assertEquals(admin, events.getLong("actor_id"));
+                    assertEquals(kind, events.getString("kind"));
+                    assertEquals("IN_PROGRESS", events.getString("old_status"));
+                    assertEquals("ASSIGNED", events.getString("new_status"));
+                    assertEquals(first, events.getLong("old_assignee_id"));
+                    assertEquals(second, events.getLong("new_assignee_id"));
+                }
+            }
+        }
+    }
+
     @Test void authenticationAndAccess() throws Exception {
         assertThrows(IllegalArgumentException.class, () -> auth.bootstrap("again", "Owner", "again@example.org", password));
         long id = add("student", Role.USER);

@@ -190,6 +190,26 @@ class OfflineWorkflowTest {
         }
     }
 
+    @Test void aVisibleTicketCannotBeUsedToBypassOwnershipWithAForgedSnapshot() throws Exception {
+        add("student", Role.USER);
+        long other = desk.create("Private ticket", "Owner only", "Software", Priority.HIGH);
+        SupportTicket privateTicket = row(other);
+        login("student");
+        long own = desk.create("My ticket", "Student issue", "Hardware", Priority.LOW);
+        SupportTicket visible = row(own);
+        var forged = new SupportTicket(other, visible.requesterId(), null, null, visible.requester(),
+                visible.title(), visible.description(), visible.category(), visible.priority(), visible.status(),
+                visible.created(), visible.updated(), null, privateTicket.version(), visible.type());
+        assertThrows(UnauthorizedActionException.class, () -> desk.edit(forged, "New title",
+                "Changed description", "Hardware", Priority.LOW));
+        assertThrows(UnauthorizedActionException.class, () -> desk.transition(forged, Status.CLOSED, ""));
+        assertThrows(UnauthorizedActionException.class, () -> desk.history(other));
+        assertEquals(List.of(visible), desk.list());
+        login("owner");
+        assertEquals(privateTicket, row(other));
+        assertEquals(1, desk.history(other).size());
+    }
+
     @Test void authenticationAndAccess() throws Exception {
         assertThrows(IllegalArgumentException.class, () -> auth.bootstrap("again", "Owner", "again@example.org", password));
         long id = add("student", Role.USER);

@@ -1,29 +1,3 @@
-
-Ticket Manager Module 
-
-Overview
-
-This module implements the core ticket management logic, main JavaFX application entry point, and JUnit test suites for the IT Desktop Ticketing System. It enables users and IT staff to create, search, count, and display support tickets.
-
-Key Features Implemented
-
-• Ticket Search: Search and retrieve specific tickets from the system.
-• Ticket Counting: Track and calculate total or filtered ticket counts.
-• Ticket Display: Format and display ticket details in the application.
-• Main JavaFX Application: Provides the primary JavaFX application entry point (src/ticketingsystem) to launch the desktop interface.
-
-
-Testing
-
-This feature includes automated JUnit tests to verify core functionality before merging into main:
-• TicketTest.java – Validates ticket attributes and status updates.
-• TicketManagerTest – Verifies ticket creation, search accuracy, counting, and display output.
-• UserJUnitTest & WorkflowTest – Ensures proper user handling and workflow state changes.
-
-Contributor
-
-• Adimasu Fanta (adimasu-fanta140)
-
 # IT Help Desk Ticketing System
 
 CS 2010 · Group 4 · Space Science and Engineering
@@ -55,7 +29,7 @@ Alternatively use a Windows x64 build computer with a JDK 17 selected via JAVA_H
 
     ./packaging/windows/build-installer.ps1
 
-Output is dist/ITHelpDesk-<version>.exe. The Maven JAR version is independent of the installer version. The NEXUS APEX local release defaults to 1.4.0. For later local builds supply -InstallerVersion with a three-part version higher than every distributed build. Use the same Windows workflow file for releases to preserve its run counter. Actions starts at 1.4.1 and allocates 100 build numbers per run for retries, increasing the minor component every 600 runs. A retry of an older run stays below more recent runs. Distribute the latest run only.
+Output includes dist/ITHelpDesk-<version>.exe, dist/ITHelpDesk-<version>-portable.zip and SHA-256 checksums. Extract the entire portable archive and run ITHelpDesk/ITHelpDesk.exe. The installer and portable edition include Java and SQLite and share the same per-user data directory. The Maven JAR version is independent of the installer version. The NEXUS APEX local release defaults to 1.5.0. For later local builds supply -InstallerVersion with a three-part version higher than every distributed build. Use the same Windows workflow file for releases to preserve its run counter. Actions starts at 1.5.1 and allocates 100 build numbers per run for retries, increasing the minor component every 600 runs. A retry of an older run stays below more recent runs. Distribute the latest run only.
 
 Close all copies and back up the data directory before upgrading. Run the newer installer under the same Windows account. Keep the original per-user scope and upgrade UUID. Do not uninstall or delete the data folder first. A repeated installation of the same version can still return Windows error 1638.
 
@@ -65,7 +39,6 @@ The installer is unsigned. The professor needs only the resulting installer. The
 
 ## Backup
 
-Windows uses %LOCALAPPDATA%\ITHelpDeskData\helpdesk.db. Before upgrading, close ITHelpDesk and back up the original %LOCALAPPDATA%\ITHelpDesk folder outside the installation directory. The installer copies legacy helpdesk.db and verifies SHA-256 before removing the old application. Conflicting files, locks or SQLite sidecars block migration. Check %TEMP%\ITHelpDesk-migration.log on failure. Keep both copies and any sidecars for recovery. Never remove a journal or WAL manually. The fallback is ~/.ithelpdesk/helpdesk.db. Close all instances before copying the entire data directory including sidecar files. Keep backups secure. Restore only with the app closed and keep a copy of the previous folder. A CSV cannot restore a database. The file is unencrypted. Protect it with OS permissions and avoid shared drives. The JVM property helpdesk.data overrides the directory for tests.
+Windows uses %LOCALAPPDATA%\ITHelpDeskData\helpdesk.db. Before upgrading, close ITHelpDesk and back up the original %LOCALAPPDATA%\ITHelpDesk folder outside the installation directory. The installer copies legacy helpdesk.db and verifies SHA-256 before removing the old application. Conflicting files, locks or SQLite sidecars block migration. Check %TEMP%\ITHelpDesk-migration.log on failure. Keep both copies and any sidecars for recovery. Never remove a journal or WAL manually. The fallback is ~/.ithelpdesk/helpdesk.db. Close all instances before copying the entire data directory including sidecar files. Keep backups secure. Administrators can use Settings to create a verified .db backup and restore a matching schema. Restoration creates a safety copy and signs out the current session. Close other instances before restoring. Keep a copy of the previous folder. A CSV cannot restore a database. The file is unencrypted. Protect it with OS permissions and avoid shared drives. The JVM property helpdesk.data overrides the directory for tests.
 
 The original database/ scripts are historical MySQL references. Do not run them for SQLite. The live schema is src/main/resources/ticketingsystem/database/001_initial.sql.
-

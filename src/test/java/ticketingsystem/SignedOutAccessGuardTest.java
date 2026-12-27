@@ -61,6 +61,8 @@ class SignedOutAccessGuardTest {
                 () -> requiresLogin(() -> auth.updateProfile("New Name", "new@example.org")),
                 () -> requiresLogin(() -> auth.setAccess(requesterId, Role.TECHNICIAN, true)),
                 () -> requiresLogin(() -> auth.setAccess(requesterId, Role.USER, false)),
+                () -> requiresLogin(desk::activity),
+                () -> requiresLogin(desk::dashboard),
                 () -> requiresLogin(desk::auditLog),
                 () -> requiresLogin(() -> desk.exportCsv(YearMonth.of(2026, 1))),
                 () -> requiresLogin(() -> desk.categories(true)),

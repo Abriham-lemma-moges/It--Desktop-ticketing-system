@@ -25,9 +25,10 @@ import ticketingsystem.model.SupportTicket;
 import ticketingsystem.model.SupportTicket.Priority;
 import ticketingsystem.model.SupportTicket.Status;
 import ticketingsystem.service.AuthService;
+import ticketingsystem.service.DatabaseRecovery;
 import ticketingsystem.service.TicketService;
 
-import java.nio.file.Files;
+import java.io.IOException;
 import java.sql.SQLException;
 
 import java.time.YearMonth;
@@ -53,6 +54,7 @@ public final class WorkspaceController {
     private Account actor;
     private final Label feedback = new Label();
     private Button activeRoute;
+    private final Map<String, Button> routes = new HashMap<>();
     private long lastReadActivity;
     private Button notificationButton;
     private boolean compact;
@@ -143,7 +145,12 @@ public final class WorkspaceController {
         VBox card = new VBox(10);
         card.getStyleClass().add("auth-panel");
         HBox compactBrand = new HBox(10, DashboardView.diamond(), label("NEXUS APEX", "auth-compact-brand"));
-        compactBrand.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        compactBrand.setAlignment(javafx.geometry.Pos.CENTER);
+        Label product = DashboardView.text(Main.APP_NAME, "auth-product");
+        product.setMaxWidth(Double.MAX_VALUE);
+        product.setAlignment(javafx.geometry.Pos.CENTER);
+        product.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+        product.setMinHeight(Region.USE_PREF_SIZE);
         Label heading = DashboardView.text(setup ? "Set up your administrator"
                 : registration ? "Create your account" : "Welcome back", "auth-heading");
         Label instruction = DashboardView.text(setup ? "Create the first administrator account."
@@ -151,7 +158,7 @@ public final class WorkspaceController {
                 : "Sign in to your IT help desk workspace.", "auth-instruction");
         VBox formTitle = new VBox(5, heading, instruction);
         formTitle.getStyleClass().add("auth-form-title");
-        card.getChildren().addAll(compactBrand, formTitle, authField(CoreVisuals.Icon.USER, field("Username", username)));
+        card.getChildren().addAll(compactBrand, product, formTitle, authField(CoreVisuals.Icon.USER, field("Username", username)));
         if (registration) card.getChildren().addAll(authField(CoreVisuals.Icon.PROFILE, field("Full name", name)),
                 authField(CoreVisuals.Icon.MAIL, field("Email", email)));
         card.getChildren().add(authField(CoreVisuals.Icon.LOCK,
@@ -169,51 +176,14 @@ public final class WorkspaceController {
         card.setMaxWidth(438);
         card.setMaxHeight(Region.USE_PREF_SIZE);
 
-        HBox brand = new HBox(13, CoreVisuals.mark(), label("NEXUS APEX", "auth-wordmark"));
-        brand.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        VBox brandPlate = new VBox(6, brand, DashboardView.text("IT Help Desk Ticketing System", "auth-product"),
-                DashboardView.text("Network  ·  Support  ·  Service  ·  Resolution", "auth-workflow"));
-        brandPlate.getStyleClass().add("core-brand-plate");
-        brandPlate.setMaxWidth(560);
-        Region space = new Region();
-        VBox.setVgrow(space, javafx.scene.layout.Priority.ALWAYS);
-        VBox pathway = new VBox(7, DashboardView.text("Network Intelligence Core", "core-caption"),
-                CoreVisuals.workflow());
-        pathway.setMaxWidth(560);
-        pathway.getStyleClass().add("core-pathway");
-        VBox identity = new VBox(14, brandPlate, space, pathway);
-        identity.setAlignment(javafx.geometry.Pos.TOP_LEFT);
-        identity.setMinWidth(0);
-        identity.setPrefWidth(560);
-        identity.setMaxHeight(Double.MAX_VALUE);
-        HBox.setHgrow(identity, javafx.scene.layout.Priority.ALWAYS);
-        HBox layout = new HBox(44, identity, card);
-        layout.setAlignment(javafx.geometry.Pos.CENTER);
-        layout.setMinWidth(0);
-        layout.setMaxWidth(1250);
-        layout.setMaxHeight(Double.MAX_VALUE);
+        StackPane layout = new StackPane(card);
         layout.getStyleClass().add("auth-layout");
-
-        Region scrim = new Region();
-        scrim.setMouseTransparent(true);
-        scrim.getStyleClass().add("auth-scrim");
-        StackPane wrap = new StackPane(scrim, layout);
+        layout.setMinWidth(0);
+        layout.setMinHeight(Region.USE_PREF_SIZE);
+        StackPane wrap = new StackPane(new AuthGeometry(), layout);
         wrap.getStyleClass().add("auth-backdrop");
         wrap.setMinWidth(0);
-        var wide = wrap.widthProperty().greaterThanOrEqualTo(880);
-        card.minWidthProperty().bind(javafx.beans.binding.Bindings.when(wide).then(400).otherwise(0));
-        pathway.visibleProperty().bind(wrap.widthProperty().greaterThanOrEqualTo(1040));
-        pathway.managedProperty().bind(pathway.visibleProperty());
-        identity.visibleProperty().bind(wide);
-        identity.managedProperty().bind(wide);
-        compactBrand.visibleProperty().bind(wide.not());
-        compactBrand.managedProperty().bind(wide.not());
-        wide.addListener((obs, wasWide, isWide) -> {
-            if (isWide) scrim.getStyleClass().remove("auth-scrim-compact");
-            else scrim.getStyleClass().add("auth-scrim-compact");
-        });
-        scrim.getStyleClass().add("auth-scrim-compact");
-
+        wrap.setMinHeight(Region.USE_PREF_SIZE);
         ScrollPane scroll = new ScrollPane(wrap);
         scroll.getStyleClass().add("auth-scroll");
         scroll.setFitToWidth(true);
@@ -221,6 +191,7 @@ public final class WorkspaceController {
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.setPannable(true);
         root.setCenter(scroll);
+        javafx.application.Platform.runLater(username::requestFocus);
     }
 
     private void shell() {
@@ -229,15 +200,21 @@ public final class WorkspaceController {
             case TECHNICIAN -> "Assigned Tickets";
             case USER -> "My Tickets";
         };
+        routes.clear();
         VBox sidebar = new VBox(5);
         sidebar.getStyleClass().add("sidebar");
-        VBox wordmark = new VBox(1, label("NEXUS APEX", "brand"),
-                label("IT Help Desk System", "brand-caption"));
+        Label product = DashboardView.text(Main.APP_NAME, "sidebar-product");
+        product.setMinHeight(Region.USE_PREF_SIZE);
+        VBox wordmark = new VBox(3, product, label("NEXUS APEX", "sidebar-brand-name"));
+        wordmark.setMinWidth(0);
+        HBox.setHgrow(wordmark, javafx.scene.layout.Priority.ALWAYS);
         HBox brand = new HBox(8, DashboardView.diamond(), wordmark);
         brand.getStyleClass().add("sidebar-brand");
         Label name = DashboardView.text(actor.fullName(), "identity-name");
         Label role = label(DashboardView.role(actor.role()), "identity-role");
-        VBox identity = new VBox(3, name, role, label("Local workspace", "muted"));
+        VBox profileInfo = new VBox(3, name, role);
+        HBox identity = new HBox(9, CoreVisuals.icon(CoreVisuals.Icon.USER), profileInfo);
+        identity.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         identity.getStyleClass().add("identity");
         sidebar.getChildren().addAll(brand, identity, route("Dashboard", this::dashboard));
         if (actor.role() != Role.TECHNICIAN) sidebar.getChildren().add(route("Create Ticket", () -> editor(null)));
@@ -262,10 +239,12 @@ public final class WorkspaceController {
 
         TextField search = new TextField();
         search.setPromptText("Search tickets by title, requester, or ID");
+        search.setId("global-search");
         search.setAccessibleText("Global ticket search");
         search.setOnAction(event -> queue(search.getText(), false));
         HBox.setHgrow(search, javafx.scene.layout.Priority.ALWAYS);
         notificationButton = button("Notifications", () -> activity(true));
+        notificationButton.setId("notifications");
         notificationButton.setAccessibleText("Ticket notifications");
         Button help = button("?", this::help);
         help.setAccessibleText("Help");
@@ -289,32 +268,23 @@ public final class WorkspaceController {
     }
 
     private Button route(String title, Runnable action) {
-        Button button = new Button(title, label(switch (title) {
-            case "Dashboard" -> "⌂";
-            case "Create Ticket" -> "⊕";
-            case "My Tickets" -> "▱";
-            case "Assigned Tickets" -> "◇";
-            case "All Tickets" -> "▤";
-            case "Users & Roles" -> "♙";
-            case "Categories" -> "◈";
-            case "Reports" -> "▥";
-            case "Analytics" -> "↗";
-            case "Knowledge Base" -> "▧";
-            case "Audit Log" -> "◷";
-            default -> "⚙";
-        }, "nav-icon"));
+        Button button = new Button(title, CoreVisuals.icon(switch (title) {
+            case "Dashboard" -> CoreVisuals.Icon.HOME;
+            case "Create Ticket" -> CoreVisuals.Icon.ADD;
+            case "Assigned Tickets" -> CoreVisuals.Icon.ASSIGN;
+            case "My Tickets", "All Tickets" -> CoreVisuals.Icon.TICKET;
+            case "Users & Roles" -> CoreVisuals.Icon.USER;
+            case "Categories" -> CoreVisuals.Icon.ARCHIVE;
+            case "Reports" -> CoreVisuals.Icon.REPORT;
+            case "Analytics" -> CoreVisuals.Icon.TRACK;
+            case "Knowledge Base" -> CoreVisuals.Icon.BOOK;
+            case "Audit Log" -> CoreVisuals.Icon.CLOCK;
+            default -> CoreVisuals.Icon.SETTINGS;
+        }));
+        routes.put(title, button);
         button.getStyleClass().add("nav");
         button.setMaxWidth(Double.MAX_VALUE);
-        button.setOnAction(event -> {
-            if (activeRoute != null) activeRoute.getStyleClass().remove("active");
-            activeRoute = button;
-            button.getStyleClass().add("active");
-            action.run();
-        });
-        if (title.equals("Dashboard")) {
-            activeRoute = button;
-            button.getStyleClass().add("active");
-        }
+        button.setOnAction(event -> action.run());
         return button;
     }
 
@@ -328,10 +298,11 @@ public final class WorkspaceController {
             refreshUnread(data.activity());
             TableView<SupportTicket> latest = ticketTable();
             latest.setItems(FXCollections.observableArrayList(data.rows().stream().limit(5).toList()));
-            latest.setPrefHeight(224);
+            latest.setPrefHeight(236);
             // The dashboard is a summary; the full queue retains all columns.
             latest.getColumns().get(2).setVisible(false);
-            double[] recentWidths = {60, 115, 0, 72, 67, 87, 97, 55};
+            latest.getColumns().get(6).visibleProperty().bind(latest.widthProperty().greaterThanOrEqualTo(710));
+            double[] recentWidths = {62, 145, 0, 79, 74, 96, 125, 58};
             for (int i = 0; i < recentWidths.length; i++) {
                 latest.getColumns().get(i).setMinWidth(recentWidths[i]);
             }
@@ -416,7 +387,63 @@ public final class WorkspaceController {
         CheckBox density = new CheckBox("Compact ticket rows");
         density.setSelected(compact);
         density.setOnAction(event -> compact = density.isSelected());
-        page("Settings").getChildren().addAll(density, button("Edit profile", this::profile));
+        VBox content = page("Settings");
+        content.getChildren().addAll(density, button("Edit profile", this::profile));
+        if (actor.role() == Role.ADMIN) {
+            VBox recovery = DashboardView.panel("Database backup and recovery");
+            recovery.getChildren().addAll(
+                    DashboardView.text("Backups include accounts, credentials, tickets and history. Keep them private.", "muted"),
+                    new FlowPane(8, 8, button("Back up database", this::backupDatabase),
+                            button("Restore database", this::restoreDatabase)));
+            content.getChildren().add(recovery);
+        }
+    }
+
+    private FileChooser databaseChooser() {
+        FileChooser chooser = new FileChooser();
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("SQLite database", "*.db"));
+        return chooser;
+    }
+
+    private void backupDatabase() {
+        FileChooser chooser = databaseChooser();
+        chooser.setInitialFileName("helpdesk-" + java.time.LocalDate.now() + ".db");
+        var file = chooser.showSaveDialog(root.getScene().getWindow());
+        if (file == null) return;
+        work(() -> {
+            try {
+                new DatabaseRecovery(auth).backup(file.toPath());
+            } catch (IOException failure) {
+                throw new IllegalArgumentException("Backup failed. Choose a new file in a writable folder and check free space.", failure);
+            }
+            return null;
+        }, ignored -> feedback.setText("Verified backup saved to " + file.getAbsolutePath()));
+    }
+
+    private void restoreDatabase() {
+        var file = databaseChooser().showOpenDialog(root.getScene().getWindow());
+        if (file == null) return;
+        ButtonType restore = new ButtonType("Restore database", ButtonBar.ButtonData.OK_DONE);
+        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION,
+                "This replaces all accounts, credentials, tickets, categories and history. "
+                        + "A safety backup will be saved first. Sign in again with the restored credentials.",
+                ButtonType.CANCEL, restore);
+        confirmation.setTitle("Confirm database restoration");
+        confirmation.setHeaderText("Restore " + file.getName() + "?");
+        style(confirmation);
+        ((Button) confirmation.getDialogPane().lookupButton(restore)).setDefaultButton(false);
+        ((Button) confirmation.getDialogPane().lookupButton(ButtonType.CANCEL)).setDefaultButton(true);
+        if (confirmation.showAndWait().orElse(ButtonType.CANCEL) != restore) return;
+        work(() -> {
+            try {
+                return new DatabaseRecovery(auth).restore(file.toPath());
+            } catch (IOException failure) {
+                throw new IllegalArgumentException("Restore failed. Check the backup file and available space for a safety copy.", failure);
+            }
+        }, safety -> {
+            login(false);
+            feedback.setText("Database restored. Sign in again. Safety backup: " + safety);
+        });
     }
 
     private void queue() {
@@ -424,24 +451,39 @@ public final class WorkspaceController {
     }
 
     private void queue(String initialSearch, boolean own) {
+        queue(initialSearch, own, null, null, false);
+    }
+
+    private void queue(String initialSearch, boolean own, Status initialStatus, Priority initialPriority, boolean overdueOnly) {
         work(tickets::list, rows -> {
             VBox content = page(own ? "My Tickets" : queueName);
             TextField search = new TextField();
             search.setPromptText("Search title, requester, category, or ticket ID");
+            search.setId("ticket-search");
             search.setText(initialSearch);
             ComboBox<Status> status = choice(Status.values());
+            status.setId("status-filter");
+            status.setValue(initialStatus);
             status.setPromptText("All statuses");
+            status.setAccessibleText("Filter by status");
             ComboBox<Priority> priority = choice(Priority.values());
+            priority.setId("priority-filter");
+            priority.setValue(initialPriority);
             priority.setPromptText("All priorities");
+            priority.setAccessibleText("Filter by priority");
+            CheckBox overdue = new CheckBox("Overdue only");
+            overdue.setSelected(overdueOnly);
             FilteredList<SupportTicket> filtered = new FilteredList<>(FXCollections.observableArrayList(rows.stream()
                     .filter(ticket -> !own || ticket.requesterId() == actor.id()).toList()));
             Runnable filter = () -> filtered.setPredicate(ticket -> (status.getValue() == null || ticket.status() == status.getValue())
+                    && (!overdue.isSelected() || SlaPolicy.isOverdue(ticket, java.time.Instant.now()))
                     && (priority.getValue() == null || ticket.priority() == priority.getValue())
                     && ("HD-" + ticket.id() + " " + ticket.title() + " " + ticket.category() + " " + ticket.requester()).toLowerCase(Locale.ROOT)
                             .contains(search.getText().strip().toLowerCase(Locale.ROOT)));
             search.textProperty().addListener((obs, before, after) -> filter.run());
             status.setOnAction(event -> filter.run());
             priority.setOnAction(event -> filter.run());
+            overdue.setOnAction(event -> filter.run());
             filter.run();
             TableView<SupportTicket> table = ticketTable();
             SortedList<SupportTicket> sorted = new SortedList<>(filtered);
@@ -455,7 +497,18 @@ public final class WorkspaceController {
                 search.clear();
                 status.setValue(null);
                 priority.setValue(null);
-            }), button("Refresh", () -> queue(search.getText(), own)));
+                overdue.setSelected(false);
+            }), button("Refresh", () ->
+                    queue(search.getText(), own, status.getValue(), priority.getValue(), overdue.isSelected())));
+            if (actor.role() != Role.USER) toolbar.getChildren().add(3, overdue);
+            if (actor.role() == Role.ADMIN) {
+                Button export = button("Export filtered CSV", () -> {
+                    List<Long> ids = table.getItems().stream().map(SupportTicket::id).toList();
+                    export("filtered-tickets.csv", () -> tickets.exportFilteredCsv(ids));
+                });
+                export.disableProperty().bind(javafx.beans.binding.Bindings.isEmpty(sorted));
+                toolbar.getChildren().add(export);
+            }
             content.getChildren().addAll(toolbar, table, open);
         });
     }
@@ -463,16 +516,26 @@ public final class WorkspaceController {
     private TableView<SupportTicket> ticketTable() {
         TableView<SupportTicket> table = new TableView<>();
         table.setPlaceholder(new Label("No matching tickets."));
+        table.setAccessibleText("Tickets. Select a row and press Enter to open it.");
+        table.setOnKeyPressed(event -> {
+            if (event.getCode() == javafx.scene.input.KeyCode.ENTER && !event.isConsumed()) {
+                SupportTicket selected = table.getSelectionModel().getSelectedItem();
+                if (selected != null) {
+                    event.consume();
+                    detail(selected);
+                }
+            }
+        });
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setMinWidth(0);
+
         TableColumn<SupportTicket, Number> id = new TableColumn<>("Ticket ID");
         id.setCellValueFactory(cell -> new javafx.beans.property.ReadOnlyLongWrapper(cell.getValue().id()));
         id.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(Number value, boolean empty) {
                 super.updateItem(value, empty);
                 SupportTicket row = getTableRow() == null ? null : getTableRow().getItem();
-                boolean overdue = !empty && row != null && row.resolved() == null
-                        && SlaPolicy.classify(row, java.time.Instant.now()) == SlaPolicy.Band.BREACHED;
+                boolean overdue = !empty && row != null && SlaPolicy.isOverdue(row, java.time.Instant.now());
                 setText(empty || value == null ? null : (overdue ? "⚠ " : "") + "HD-" + value);
                 setTooltip(overdue ? new Tooltip("Overdue · resolution target exceeded") : null);
                 setStyle(overdue ? "-fx-text-fill: #ff9b86;" : "");
@@ -511,6 +574,11 @@ public final class WorkspaceController {
         for (int i = 0; i < minimumWidths.length; i++) {
             table.getColumns().get(i).setMinWidth(minimumWidths[i]);
         }
+        table.widthProperty().addListener((obs, old, width) -> {
+            double required = table.getVisibleLeafColumns().stream().mapToDouble(TableColumn::getMinWidth).sum();
+            table.setColumnResizePolicy(width.doubleValue() < required + 16
+                    ? TableView.UNCONSTRAINED_RESIZE_POLICY : TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        });
         if (compact) table.setFixedCellSize(30);
         return table;
     }
@@ -545,6 +613,9 @@ public final class WorkspaceController {
         category.setValue(ticket == null ? null : ticket.category());
         ComboBox<Priority> priority = choice(Priority.values());
         priority.setValue(ticket == null ? Priority.MEDIUM : ticket.priority());
+        title.setId("ticket-title");
+        description.setId("ticket-description");
+        category.setId("ticket-category");
         Button save = primary("Save ticket");
         save.setOnAction(event -> {
             String subject = title.getText(), body = description.getText(), group = category.getValue();
@@ -554,7 +625,7 @@ public final class WorkspaceController {
                 tickets.edit(ticket, subject, body, group, urgency);
                 return ticket.id();
             }, id -> {
-                refreshDetail(id);
+                refreshDetail(id, "Ticket saved.");
             });
         });
         VBox form = panel();
@@ -564,18 +635,41 @@ public final class WorkspaceController {
         content.getChildren().add(form);
     }
 
+    private static String slaSummary(SupportTicket ticket) {
+        var now = java.time.Instant.now();
+        var deadline = SlaPolicy.deadline(ticket);
+        var band = SlaPolicy.classify(ticket, now);
+        String target = "SLA deadline " + DATE.format(deadline);
+        if (ticket.resolved() != null)
+            return target + (band == SlaPolicy.Band.BREACHED ? " · Resolved late" : " · Resolved on time");
+        long minutes = java.time.Duration.between(now, deadline).abs().toMinutes();
+        String duration = minutes / 60 + "h " + minutes % 60 + "m";
+        return target + (band == SlaPolicy.Band.BREACHED ? " · Overdue by " + duration
+                : " · " + duration + " remaining" + (band == SlaPolicy.Band.AT_RISK ? " · At risk" : ""));
+    }
+
     private void detail(SupportTicket ticket) {
+        detail(ticket, "");
+    }
+
+    private void detail(SupportTicket ticket, String confirmation) {
         work(() -> tickets.history(ticket.id()), history -> {
             VBox content = page("#" + ticket.id() + " · " + ticket.title());
+            Label heading = (Label) content.getChildren().get(0);
+            heading.setWrapText(true);
+            heading.setMinHeight(Region.USE_PREF_SIZE);
+            feedback.setText(confirmation);
             Label summary = DashboardView.text(ticket.description(), "ticket-description");
             Label status = label(ticket.status().toString(), "badge");
             status.getStyleClass().add("status-" + ticket.status().name().toLowerCase(Locale.ROOT));
             Label urgency = label(ticket.priority().toString(), "badge");
             urgency.getStyleClass().add("priority-" + ticket.priority().name().toLowerCase(Locale.ROOT));
-            FlowPane metadata = new FlowPane(9, 6, status, urgency, label(ticket.category(), "muted"));
+            FlowPane metadata = new FlowPane(9, 6, status, urgency, DashboardView.text(ticket.category(), "muted"));
             VBox overview = DashboardView.panel("Ticket details");
             overview.getChildren().addAll(metadata,
-                    new Label("Technician: " + Objects.toString(ticket.technician(), "Unassigned")),
+                    DashboardView.text("Requester: " + ticket.requester(), "ticket-description"),
+                    DashboardView.text(slaSummary(ticket), "muted"),
+                    DashboardView.text("Technician: " + Objects.toString(ticket.technician(), "Unassigned"), "ticket-description"),
                     DashboardView.text("Created " + DATE.format(ticket.created()) + " · Updated " + DATE.format(ticket.updated()), "muted"),
                     summary);
             FlowPane actions = new FlowPane(8, 8);
@@ -588,7 +682,7 @@ public final class WorkspaceController {
                         button(ticket.assigneeId() == null ? "Assign least busy technician" : "Reassign to least busy alternative", () -> work(() -> {
                             tickets.autoAssign(ticket);
                             return null;
-                        }, ignored -> refreshDetail(ticket.id()))));
+                        }, ignored -> refreshDetail(ticket.id(), "Technician assigned."))));
             }
             for (Status target : Status.values()) {
                 if (domain.permits(user, target)) {
@@ -610,15 +704,16 @@ public final class WorkspaceController {
                 comment.setWrapText(true);
                 timeline.getChildren().addAll(field("Comment", comment), button("Add comment", () -> {
                     String value = comment.getText();
-                    work(() -> { tickets.comment(ticket, value); return null; }, ignored -> refreshDetail(ticket.id()));
+                    work(() -> { tickets.comment(ticket, value); return null; },
+                            ignored -> refreshDetail(ticket.id(), "Comment added."));
                 }));
             }
         });
     }
 
-    private void refreshDetail(long id) {
+    private void refreshDetail(long id, String confirmation) {
         work(tickets::list, rows -> rows.stream().filter(ticket -> ticket.id() == id)
-                .findFirst().ifPresentOrElse(this::detail, this::queue));
+                .findFirst().ifPresentOrElse(ticket -> detail(ticket, confirmation), this::queue));
     }
 
     private void transition(SupportTicket ticket, Status target) {
@@ -626,7 +721,7 @@ public final class WorkspaceController {
                 ? input("Resolve ticket", "Resolution note")
                 : target == Status.OPEN ? input("Reopen ticket", "Reason for reopening") : Optional.of("");
         note.ifPresent(value -> work(() -> { tickets.transition(ticket, target, value); return null; },
-                ignored -> refreshDetail(ticket.id())));
+                ignored -> refreshDetail(ticket.id(), "Ticket status updated.")));
     }
 
     private void assign(SupportTicket ticket) {
@@ -645,7 +740,7 @@ public final class WorkspaceController {
             dialog.showAndWait().ifPresent(choice -> work(() -> {
                 tickets.assign(ticket, choices.get(choice).id());
                 return null;
-            }, ignored -> refreshDetail(ticket.id())));
+            }, ignored -> refreshDetail(ticket.id(), "Technician assigned.")));
         });
     }
 
@@ -707,17 +802,22 @@ public final class WorkspaceController {
     }
 
     private void export(YearMonth month) {
+        export(month == null ? "ticket-report.csv" : "ticket-report-" + month + ".csv",
+                () -> tickets.exportCsv(month));
+    }
+
+    private void export(String name, Callable<String> report) {
         FileChooser chooser = new FileChooser();
-        chooser.setInitialFileName(month == null ? "ticket-report.csv" : "ticket-report-" + month + ".csv");
+        chooser.setInitialFileName(name);
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("CSV", "*.csv"));
         var file = chooser.showSaveDialog(root.getScene().getWindow());
         if (file == null) return;
         work(() -> {
-            Files.writeString(file.toPath(), tickets.exportCsv(month));
+            String csv = report.call();
+            TicketService.writeCsv(file.toPath(), csv);
             return null;
-        }, ignored -> feedback.setText("Report saved."));
+        }, ignored -> feedback.setText("CSV saved to " + file.getAbsolutePath()));
     }
-
     private <T> void work(Callable<T> action, Consumer<T> success) {
         root.setDisable(true);
         feedback.setText("Working…");
@@ -735,7 +835,9 @@ public final class WorkspaceController {
             ticketingsystem.Launcher.startupFailed(cause);
             if (cause instanceof SecurityException && cause.getMessage().contains("Sign in")) login(false);
             if (cause instanceof IllegalArgumentException || cause instanceof SecurityException) feedback.setText(cause.getMessage());
-            else if (cause instanceof SQLException sql) {
+            else if (cause instanceof IOException) {
+                feedback.setText("Could not save the CSV. Choose a writable .csv file and close it in other applications.");
+            } else if (cause instanceof SQLException sql) {
                 DatabaseFailure failure = DatabaseFailure.from(sql);
                 System.getLogger(getClass().getName()).log(System.Logger.Level.WARNING,
                         "Database operation failed: {0} (SQL state {1}, code {2})",
@@ -750,6 +852,12 @@ public final class WorkspaceController {
     }
 
     private VBox page(String title) {
+        String route = title == null ? "Dashboard" : title.equals("New ticket") ? "Create Ticket"
+                : title.equals("Accounts") ? "Users & Roles" : title;
+        Button selected = routes.get(route);
+        if (activeRoute != null) activeRoute.getStyleClass().remove("active");
+        activeRoute = selected;
+        if (selected != null) selected.getStyleClass().add("active");
         VBox content = new VBox(14);
         if (title != null) content.getChildren().add(label(title, "heading"));
         content.getStyleClass().add("page");
@@ -786,6 +894,7 @@ public final class WorkspaceController {
     private static VBox field(String title, Control control) {
         Label label = new Label(title);
         label.setLabelFor(control);
+        control.setAccessibleText(title);
         control.setMaxWidth(Double.MAX_VALUE);
         VBox box = new VBox(5, label, control);
         box.setMaxWidth(620);
@@ -843,7 +952,9 @@ public final class WorkspaceController {
 
         private VBox field(String title) {
             Label label = new Label(title);
-            label.setLabelFor(masked);
+            label.labelForProperty().bind(javafx.beans.binding.Bindings.when(show.selectedProperty())
+                    .then(visible).otherwise(masked));
+            label.setWrapText(true);
             masked.setAccessibleText(title);
             visible.setAccessibleText(title);
             return new VBox(5, label, new StackPane(masked, visible), show);

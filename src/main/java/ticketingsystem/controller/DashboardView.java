@@ -27,14 +27,22 @@ final class DashboardView {
     static void render(VBox page, Account actor, TicketService.Dashboard dashboard, Node table,
                        Runnable viewAll, Runnable createTicket, Consumer<Long> open, boolean analytics) {
         List<SupportTicket> rows = dashboard.rows();
+        VBox core = new VBox();
+        core.getStyleClass().add("operations-core");
         if (!analytics) {
-            VBox titles = new VBox(6, text(role(actor.role()).toUpperCase(Locale.ROOT) + " DASHBOARD", "hero-role"),
-                    text("Network Intelligence Core", "hero-title"),
-                    text("IT Help Desk Ticketing System", "hero-subtitle"),
-                    text("Welcome, " + actor.fullName(), "hero-description"));
+            String dashboardRole = actor.role() == Role.USER ? "User" : role(actor.role());
+            Label heading = text(dashboardRole + " Dashboard", "hero-title");
+            heading.getStyleClass().add("dashboard-heading");
+            Label welcome = text("Welcome, " + actor.fullName(), "hero-description");
+            welcome.setWrapText(false);
+            welcome.setMinWidth(0);
+            welcome.setTooltip(new Tooltip(welcome.getText()));
+            VBox titles = new VBox(4, heading, welcome);
             Button view = new Button("View tickets");
             view.setOnAction(event -> viewAll.run());
-            FlowPane quickActions = new FlowPane(8, 6);
+            FlowPane quickActions = new FlowPane(10, 6);
+            quickActions.setAlignment(Pos.CENTER_LEFT);
+            quickActions.setMinWidth(0);
             if (actor.role() != Role.TECHNICIAN) {
                 Button create = new Button("New ticket");
                 create.getStyleClass().add("primary");
@@ -42,6 +50,7 @@ final class DashboardView {
                 quickActions.getChildren().add(create);
             }
             quickActions.getChildren().add(view);
+            VBox.setMargin(quickActions, new javafx.geometry.Insets(3, 0, 0, 0));
             titles.getChildren().add(quickActions);
             titles.setAlignment(Pos.CENTER_LEFT);
             titles.setMinWidth(0);
@@ -54,18 +63,19 @@ final class DashboardView {
             StackPane.setAlignment(titles, Pos.CENTER_LEFT);
             banner.getStyleClass().addAll("hero", "core-hero");
             banner.setMinWidth(0);
-            banner.setPrefHeight(252);
             var wide = banner.widthProperty().greaterThanOrEqualTo(650);
-            banner.prefHeightProperty().bind(javafx.beans.binding.Bindings.when(wide).then(252).otherwise(205));
             titles.maxWidthProperty().bind(javafx.beans.binding.Bindings.when(wide)
-                    .then(banner.widthProperty().multiply(.44).subtract(20))
+                    .then(javafx.beans.binding.Bindings.max(440, banner.widthProperty().multiply(.44).subtract(20)))
                     .otherwise(banner.widthProperty().subtract(48)));
             wide.addListener((obs, wasWide, isWide) -> {
                 if (isWide) shade.getStyleClass().remove("core-hero-shade-compact");
                 else shade.getStyleClass().add("core-hero-shade-compact");
             });
             shade.getStyleClass().add("core-hero-shade-compact");
-            page.getChildren().add(banner);
+            Region routes = CoreVisuals.routes();
+            routes.visibleProperty().bind(wide);
+            routes.managedProperty().bind(wide);
+            core.getChildren().addAll(banner, routes);
         }
         FlowPane metrics = new FlowPane(10, 10);
         metrics.getStyleClass().add("metrics");
@@ -77,11 +87,12 @@ final class DashboardView {
         metrics.getChildren().add(kpi(CoreVisuals.Icon.TRACK, "In Progress", summary.byStatus().getOrDefault(Status.IN_PROGRESS, 0L), "violet"));
         metrics.getChildren().add(kpi(CoreVisuals.Icon.RESOLVE, "Resolved", summary.byStatus().getOrDefault(Status.RESOLVED, 0L), "green"));
         metrics.getChildren().add(kpi(CoreVisuals.Icon.ARCHIVE, "Closed", summary.byStatus().getOrDefault(Status.CLOSED, 0L), "silver"));
-        page.getChildren().addAll(metrics, row(page, 850, distribution(summary.categories(), rows), trends(rows), sla(rows)));
+        core.getChildren().add(metrics);
+        page.getChildren().addAll(core, row(page, 850, distribution(summary.categories(), rows), trends(rows), sla(rows)));
         metrics.widthProperty().addListener((obs, oldWidth, width) -> {
-            int columns = width.doubleValue() >= 900 ? 6 : width.doubleValue() >= 540 ? 3 : Math.max(1, (width.intValue() + 10) / 180);
+            int columns = width.doubleValue() >= 900 ? 6 : width.doubleValue() >= 450 ? 3 : 2;
             double cardWidth = Math.floor((width.doubleValue() - (columns - 1) * 10) / columns);
-            for (Node card : metrics.getChildren()) ((Region) card).setPrefWidth(Math.max(142, cardWidth));
+            for (Node card : metrics.getChildren()) ((Region) card).setPrefWidth(Math.max(120, cardWidth));
         });
         if (analytics) {
             VBox workload = panel("Resolution and workload");
@@ -101,10 +112,15 @@ final class DashboardView {
             VBox recent = panel("Recent Tickets");
             Button all = new Button("View All →");
             all.setOnAction(event -> viewAll.run());
-            recent.getChildren().addAll(table, all);
+            Label title = (Label) recent.getChildren().remove(0);
+            HBox header = new HBox(10, title, all);
+            header.setAlignment(Pos.CENTER_LEFT);
+            HBox.setHgrow(title, javafx.scene.layout.Priority.ALWAYS);
+            title.setMaxWidth(Double.MAX_VALUE);
+            recent.getChildren().addAll(header, table);
             VBox feed = panel("Recent Activities");
             addActivities(feed, dashboard.activity().stream().limit(5).toList(), open);
-            page.getChildren().add(row(page, 720, recent, feed));
+            page.getChildren().add(row(page, 810, recent, feed));
         }
     }
 
@@ -124,9 +140,29 @@ final class DashboardView {
         return flow;
     }
 
+    private static void chartHeader(VBox panel, ComboBox<?> selector) {
+        Label title = (Label) panel.getChildren().remove(0);
+        title.setMaxWidth(Double.MAX_VALUE);
+        if ("Ticket Distribution".equals(title.getText())) {
+            title.textProperty().bind(javafx.beans.binding.Bindings.when(panel.widthProperty().lessThan(320))
+                    .then("Distribution").otherwise("Ticket Distribution"));
+        }
+        HBox.setHgrow(title, javafx.scene.layout.Priority.ALWAYS);
+        HBox header = new HBox(6, title, selector);
+        header.setAlignment(Pos.CENTER_LEFT);
+        panel.getChildren().add(header);
+    }
+
     private static VBox trends(List<SupportTicket> rows) {
         VBox panel = panel("Ticket Trends");
         ComboBox<Integer> period = new ComboBox<>(FXCollections.observableArrayList(7, 14, 30));
+        period.setId("trend-days");
+        period.setConverter(new javafx.util.StringConverter<Integer>() {
+            @Override public String toString(Integer value) { return value == null ? "" : value + " days"; }
+            @Override public Integer fromString(String value) { return Integer.valueOf(value.replace(" days", "")); }
+        });
+        period.setPrefWidth(114);
+        period.setMinWidth(Region.USE_PREF_SIZE);
         period.setValue(30);
         period.setAccessibleText("Trend period in days");
         CategoryAxis dates = new CategoryAxis();
@@ -140,8 +176,8 @@ final class DashboardView {
         chart.setAnimated(false);
         chart.setLegendVisible(false);
         chart.setCreateSymbols(true);
-        chart.setPrefHeight(155);
-        chart.setMinHeight(155);
+        chart.setPrefHeight(170);
+        chart.setMinHeight(170);
         Runnable refresh = () -> {
             int days = period.getValue();
             LocalDate today = LocalDate.now();
@@ -154,13 +190,14 @@ final class DashboardView {
                 int interval = days == 30 ? Math.min(5, offset + 1) : 1;
                 long count = 0;
                 for (int index = 0; index < interval; index++) count += byDay.getOrDefault(day.plusDays(index), 0L);
-                series.getData().add(new XYChart.Data<>(day.format(dayLabel), count));
+                series.getData().add(new XYChart.Data<>(day.plusDays(interval - 1).format(dayLabel), count));
             }
             chart.getData().setAll(List.of(series));
         };
         period.setOnAction(event -> refresh.run());
         refresh.run();
-        panel.getChildren().addAll(new HBox(8, text("Days", "muted"), period), chart);
+        chartHeader(panel, period);
+        panel.getChildren().add(chart);
         return panel;
     }
 
@@ -171,6 +208,9 @@ final class DashboardView {
             return panel;
         }
         ComboBox<String> grouping = new ComboBox<>(FXCollections.observableArrayList("Category", "Priority"));
+        grouping.setId("distribution-group");
+        grouping.setPrefWidth(126);
+        grouping.setMinWidth(Region.USE_PREF_SIZE);
         grouping.setValue("Category");
         grouping.setAccessibleText("Group ticket distribution");
         var slices = FXCollections.<PieChart.Data>observableArrayList();
@@ -219,8 +259,9 @@ final class DashboardView {
         chartAndLegend.setAlignment(Pos.CENTER_LEFT);
         chartAndLegend.setMinWidth(0);
         legend.setMinWidth(100);
-        legend.setPrefWidth(110);
-        panel.getChildren().addAll(grouping, chartAndLegend);
+        legend.setPrefWidth(115);
+        chartHeader(panel, grouping);
+        panel.getChildren().add(chartAndLegend);
         return panel;
     }
 
@@ -282,15 +323,27 @@ final class DashboardView {
             item.setMaxWidth(Double.MAX_VALUE);
             item.getStyleClass().add("activity-item");
             item.setOnAction(action -> open.accept(event.ticketId()));
-            pane.getChildren().addAll(item, text(event.actor() + "  ·  " + DATE.format(event.created()), "muted"));
+            VBox entry = new VBox(3, item, text(event.actor() + "  ·  " + DATE.format(event.created()), "muted"));
+            entry.getStyleClass().add("activity-entry");
+            pane.getChildren().add(entry);
         }
     }
 
     private static HBox kpi(CoreVisuals.Icon symbol, String title, long count, String accent) {
-        VBox values = new VBox(3, text(title, "metric-label"), text(Long.toString(count), "number"));
+        Label caption = text(title, "metric-label");
+        Label number = text(Long.toString(count), "number");
+        caption.setWrapText(false);
+        number.setWrapText(false);
+        VBox values = new VBox(2, caption, number);
+        values.setMinWidth(0);
+        HBox.setHgrow(values, javafx.scene.layout.Priority.ALWAYS);
         StackPane icon = CoreVisuals.icon(symbol);
         icon.getStyleClass().add("metric-icon");
         HBox box = new HBox(10, icon, values);
+        box.spacingProperty().bind(javafx.beans.binding.Bindings.when(box.widthProperty().lessThan(145))
+                .then(4.0).otherwise(10.0));
+        box.setAccessibleText(title + ": " + count);
+        Tooltip.install(box, new Tooltip(box.getAccessibleText()));
         box.setAlignment(Pos.CENTER_LEFT);
         box.getStyleClass().addAll("kpi", accent);
         box.setPrefWidth(150);

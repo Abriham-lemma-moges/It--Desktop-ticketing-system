@@ -19,12 +19,20 @@ public final class SlaPolicy {
         });
     }
 
+    public static Instant deadline(SupportTicket ticket) {
+        return ticket.created().plus(target(ticket.priority()));
+    }
+
+    public static boolean isOverdue(SupportTicket ticket, Instant now) {
+        return ticket.resolved() == null && now.isAfter(deadline(ticket));
+    }
+
     public static Band classify(SupportTicket ticket, Instant now) {
-        Duration target = target(ticket.priority());
-        boolean resolved = ticket.resolved() != null;
-        Duration elapsed = Duration.between(ticket.created(), resolved ? ticket.resolved() : now);
-        if (elapsed.compareTo(target) > 0) return Band.BREACHED;
-        if (!resolved && elapsed.compareTo(target.multipliedBy(4).dividedBy(5)) >= 0) return Band.AT_RISK;
+        if (ticket.resolved() != null)
+            return ticket.resolved().isAfter(deadline(ticket)) ? Band.BREACHED : Band.WITHIN;
+        if (isOverdue(ticket, now)) return Band.BREACHED;
+        Duration warning = target(ticket.priority()).multipliedBy(4).dividedBy(5);
+        if (!now.isBefore(ticket.created().plus(warning))) return Band.AT_RISK;
         return Band.WITHIN;
     }
 }

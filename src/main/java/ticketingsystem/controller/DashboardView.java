@@ -132,6 +132,8 @@ final class DashboardView {
     private static VBox trends(List<SupportTicket> rows) {
         VBox panel = panel("Ticket Trends");
         ComboBox<Integer> period = new ComboBox<>(FXCollections.observableArrayList(7, 14, 30));
+        period.setPrefWidth(114);
+        period.setMinWidth(Region.USE_PREF_SIZE);
         period.setValue(30);
         period.setAccessibleText("Trend period in days");
         CategoryAxis dates = new CategoryAxis();
@@ -176,6 +178,8 @@ final class DashboardView {
             return panel;
         }
         ComboBox<String> grouping = new ComboBox<>(FXCollections.observableArrayList("Category", "Priority"));
+        grouping.setPrefWidth(126);
+        grouping.setMinWidth(Region.USE_PREF_SIZE);
         grouping.setValue("Category");
         grouping.setAccessibleText("Group ticket distribution");
         var slices = FXCollections.<PieChart.Data>observableArrayList();

@@ -13,7 +13,8 @@ import java.util.List;
 
 public final class TicketRepository {
     private static final String SELECT = """
-            SELECT t.*, u.username AS technician, requester.full_name AS requester FROM tickets t
+            SELECT t.*, c.ticket_type, u.username AS technician, requester.full_name AS requester FROM tickets t
+            JOIN categories c ON c.name=t.category
             LEFT JOIN users u ON u.id=t.assignee_id
             JOIN users requester ON requester.id=t.requester_id
             """;
@@ -31,35 +32,6 @@ public final class TicketRepository {
         return List.copyOf(tickets);
     }
 
-    public ticketingsystem.model.DashboardSummary summary(Account actor) throws SQLException {
-        String scope = scope(actor);
-        var counts = new java.util.EnumMap<Status, Long>(Status.class);
-        long total = 0;
-        long urgent = 0;
-        long resolved = 0;
-        double minutes = 0;
-        try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement("""
-                     SELECT status, COUNT(*), SUM(priority IN ('HIGH','CRITICAL')), COUNT(resolved_at),
-                            SUM(TIMESTAMPDIFF(MINUTE, created_at, resolved_at))
-                     FROM tickets t
-                     """ + scope + " GROUP BY status")) {
-            if (!scope.isEmpty()) statement.setLong(1, actor.id());
-            try (ResultSet rows = statement.executeQuery()) {
-                while (rows.next()) {
-                    long count = rows.getLong(2);
-                    counts.put(Status.valueOf(rows.getString(1)), count);
-                    total += count;
-                    urgent += rows.getLong(3);
-                    resolved += rows.getLong(4);
-                    minutes += rows.getDouble(5);
-                }
-            }
-        }
-        return new ticketingsystem.model.DashboardSummary(total, java.util.Map.copyOf(counts), urgent,
-                resolved == 0 ? null : minutes / resolved / 60);
-    }
-
     private static String scope(Account actor) {
         return switch (actor.role()) {
             case ADMIN -> "";
@@ -69,24 +41,32 @@ public final class TicketRepository {
     }
 
     public List<TicketActivity> activity(Account actor) throws SQLException {
+        return feed(actor, " LIMIT 100");
+    }
+
+    public List<TicketActivity> allActivity(Account actor) throws SQLException {
+        return feed(actor, "");
+    }
+
+    private List<TicketActivity> feed(Account actor, String limit) throws SQLException {
         String scope = scope(actor);
         List<TicketActivity> activity = new ArrayList<>();
         try (Connection connection = DatabaseConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement("""
                      SELECT e.id, t.id, t.title, u.full_name, e.kind, e.created_at
                      FROM ticket_events e JOIN tickets t ON e.ticket_id=t.id JOIN users u ON e.actor_id=u.id
-                     """ + scope + " ORDER BY e.id DESC LIMIT 100")) {
+                     """ + scope + " ORDER BY e.id DESC" + limit)) {
             if (!scope.isEmpty()) statement.setLong(1, actor.id());
             try (ResultSet rows = statement.executeQuery()) {
                 while (rows.next()) activity.add(new TicketActivity(rows.getLong(1), rows.getLong(2),
-                        rows.getString(3), rows.getString(4), rows.getString(5), rows.getTimestamp(6).toInstant()));
+                        rows.getString(3), rows.getString(4), rows.getString(5), java.time.Instant.ofEpochMilli(rows.getLong(6))));
             }
         }
         return List.copyOf(activity);
     }
 
     public SupportTicket locked(Connection connection, long id) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(SELECT + " WHERE t.id=? FOR UPDATE")) {
+        try (PreparedStatement statement = connection.prepareStatement(SELECT + " WHERE t.id=?")) {
             statement.setLong(1, id);
             try (ResultSet rows = statement.executeQuery()) {
                 if (!rows.next()) throw new IllegalArgumentException("Ticket was not found.");
@@ -98,15 +78,13 @@ public final class TicketRepository {
     public long create(Connection connection, long requester, String title, String description,
                        String category, Priority priority) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
-                "INSERT INTO tickets (requester_id,title,description,category,priority) VALUES (?,?,?,?,?)",
-                Statement.RETURN_GENERATED_KEYS)) {
+                "INSERT INTO tickets (requester_id,title,description,category,priority) VALUES (?,?,?,?,?) RETURNING id")) {
             statement.setLong(1, requester);
             statement.setString(2, title);
             statement.setString(3, description);
             statement.setString(4, category);
             statement.setString(5, priority.name());
-            statement.executeUpdate();
-            try (ResultSet keys = statement.getGeneratedKeys()) {
+            try (ResultSet keys = statement.executeQuery()) {
                 if (!keys.next()) throw new SQLException("Ticket ID was not generated.");
                 return keys.getLong(1);
             }
@@ -118,24 +96,64 @@ public final class TicketRepository {
         update(connection, id, "title=?,description=?,category=?,priority=?", title, description, category, priority.name());
     }
 
-    public void assign(Connection connection, long id, long technician) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT id FROM users WHERE id=? AND role='TECHNICIAN' AND active=TRUE FOR UPDATE")) {
-            statement.setLong(1, technician);
-            try (ResultSet rows = statement.executeQuery()) {
-                if (!rows.next()) throw new IllegalArgumentException("Select an active technician.");
-            }
+    public boolean eligible(Connection connection, Long id) throws SQLException {
+        if (id == null) return false;
+        try (var query = connection.prepareStatement("SELECT 1 FROM users WHERE id=? AND role='TECHNICIAN' AND active=1")) {
+            query.setLong(1, id);
+            try (var result = query.executeQuery()) { return result.next(); }
         }
-        update(connection, id, "assignee_id=?", technician);
     }
 
-    public void status(Connection connection, long id, Status status) throws SQLException {
-        String timestamp = switch (status) {
-            case OPEN -> ",resolved_at=NULL";
-            case RESOLVED -> ",resolved_at=CURRENT_TIMESTAMP";
-            default -> "";
+    public long leastBusy(Connection connection, Long previous) throws SQLException {
+        try (var query = connection.prepareStatement("""
+                SELECT u.id FROM users u LEFT JOIN tickets t
+                  ON t.assignee_id=u.id AND t.status IN ('ASSIGNED','IN_PROGRESS')
+                WHERE u.active=1 AND u.role='TECHNICIAN' AND u.id IS NOT ?
+                GROUP BY u.id ORDER BY count(t.id), u.id LIMIT 1
+                """)) {
+            query.setObject(1, previous);
+            try (var rows = query.executeQuery()) {
+                if (!rows.next()) throw new IllegalArgumentException("No other active technician is available.");
+                return rows.getLong(1);
+            }
+        }
+    }
+
+    public void state(Connection connection, SupportTicket ticket, long actor, Status next, Long technician,
+                      String reason) throws SQLException {
+        Long resolved = switch (next) {
+            case RESOLVED -> Long.valueOf(System.currentTimeMillis());
+            case CLOSED -> ticket.resolved().toEpochMilli();
+            default -> null;
         };
-        update(connection, id, "status=?" + timestamp, status.name());
+        update(connection, ticket.id(), "status=?,assignee_id=?,resolved_at=?,closed_at=?",
+                next.name(), technician, resolved, next == Status.CLOSED ? System.currentTimeMillis() : null);
+        boolean changed = !java.util.Objects.equals(technician, ticket.assigneeId());
+        if (changed) {
+            String text = technician == null ? "Previous assignment cleared" : "Assigned to technician #" + technician;
+            recordChange(connection, ticket, actor, "ASSIGNED", text, next, technician);
+        }
+        if (ticket.status() != next) {
+            recordChange(connection, ticket, actor, "STATUS", ticket.status() + " → " + next + reason, next, technician);
+        }
+    }
+
+    private void recordChange(Connection connection, SupportTicket ticket, long actor, String kind, String text,
+                              Status next, Long technician) throws SQLException {
+        try (var sql = connection.prepareStatement("""
+                INSERT INTO ticket_events(ticket_id,actor_id,kind,detail,old_status,new_status,old_assignee_id,new_assignee_id)
+                VALUES(?,?,?,?,?,?,?,?)
+                """)) {
+            sql.setLong(1, ticket.id());
+            sql.setLong(2, actor);
+            sql.setString(3, kind);
+            sql.setString(4, text);
+            sql.setString(5, ticket.status().name());
+            sql.setString(6, next.name());
+            sql.setObject(7, ticket.assigneeId());
+            sql.setObject(8, technician);
+            sql.executeUpdate();
+        }
     }
 
     public void touch(Connection connection, long id) throws SQLException {
@@ -145,10 +163,10 @@ public final class TicketRepository {
     private static void update(Connection connection, long id, String fields, Object... values) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 "UPDATE tickets SET " + (fields.isEmpty() ? "" : fields + ",")
-                        + "updated_at=CURRENT_TIMESTAMP,version=version+1 WHERE id=?")) {
+                        + "updated_at=unixepoch('subsec')*1000,version=version+1 WHERE id=?")) {
             for (int index = 0; index < values.length; index++) statement.setObject(index + 1, values[index]);
             statement.setLong(values.length + 1, id);
-            statement.executeUpdate();
+            if (statement.executeUpdate() != 1) throw new SQLException("Ticket update failed");
         }
     }
 
@@ -171,20 +189,26 @@ public final class TicketRepository {
                 """)) {
             statement.setLong(1, id);
             try (ResultSet rows = statement.executeQuery()) {
-                while (rows.next()) history.add(rows.getTimestamp(1).toInstant() + " · " + rows.getString(2)
+                while (rows.next()) history.add(java.time.Instant.ofEpochMilli(rows.getLong(1)) + " · " + rows.getString(2)
                         + " · " + rows.getString(3) + "\n" + rows.getString(4));
             }
         }
         return List.copyOf(history);
     }
 
+    private static Long nullableLong(ResultSet rows, String name) throws SQLException {
+        long value = rows.getLong(name);
+        return rows.wasNull() ? null : value;
+    }
+
     private static SupportTicket read(ResultSet rows) throws SQLException {
-        Timestamp resolved = rows.getTimestamp("resolved_at");
+        Long resolved = nullableLong(rows, "resolved_at");
         return new SupportTicket(rows.getLong("id"), rows.getLong("requester_id"),
-                rows.getObject("assignee_id", Long.class), rows.getString("technician"), rows.getString("requester"),
+                nullableLong(rows, "assignee_id"), rows.getString("technician"), rows.getString("requester"),
                 rows.getString("title"), rows.getString("description"), rows.getString("category"),
                 Priority.valueOf(rows.getString("priority")), Status.valueOf(rows.getString("status")),
-                rows.getTimestamp("created_at").toInstant(), rows.getTimestamp("updated_at").toInstant(),
-                resolved == null ? null : resolved.toInstant(), rows.getLong("version"));
+                java.time.Instant.ofEpochMilli(rows.getLong("created_at")), java.time.Instant.ofEpochMilli(rows.getLong("updated_at")),
+                resolved == null ? null : java.time.Instant.ofEpochMilli(resolved), rows.getLong("version"),
+                ticketingsystem.model.TicketType.valueOf(rows.getString("ticket_type")));
     }
 }

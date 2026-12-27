@@ -1,28 +1,42 @@
 package ticketingsystem.database;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.SQLException;
+import java.io.IOException;
+import java.nio.file.*;
+import java.sql.*;
+import org.sqlite.SQLiteConfig;
 
 public final class DatabaseConnection {
-    private static final String DEFAULT_URL =
-            "jdbc:mysql://localhost:3306/ticketing_system?connectionTimeZone=UTC"
-            + "&forceConnectionTimeZoneToSession=true&connectTimeout=5000&socketTimeout=10000";
-
     private DatabaseConnection() {}
 
-    public static Connection getConnection() throws SQLException {
-        return connect(System.getenv("DB_USER"), System.getenv("DB_PASSWORD"), System.getenv("DB_URL"));
+    public static Path file() {
+        String override = System.getProperty("helpdesk.data");
+        String local = System.getenv("LOCALAPPDATA");
+        Path dir = override != null ? Path.of(override)
+                : local != null && !local.isBlank() ? windowsData(local)
+                : Path.of(System.getProperty("user.home"), ".ithelpdesk");
+        return dir.toAbsolutePath().resolve("helpdesk.db");
     }
 
-    static Connection connect(String user, String password, String configuredUrl) throws SQLException {
-        if (user == null || user.isBlank() || password == null || password.isEmpty()) {
-            throw new DatabaseFailure.ConfigurationException(DatabaseFailure.MISSING_CREDENTIALS);
+    private static Path windowsData(String local) {
+        Path data = Path.of(local, "ITHelpDeskData");
+        Path legacy = Path.of(local, "ITHelpDesk");
+        // Source launches before the installer migration must still see existing accounts.
+        if (Files.notExists(data.resolve("helpdesk.db")) && Files.isRegularFile(legacy.resolve("helpdesk.db")))
+            return legacy;
+        return data;
+    }
+
+    public static Connection getConnection() throws SQLException {
+        Path db = file();
+        try {
+            Files.createDirectories(db.getParent());
+        } catch (IOException e) {
+            throw new SQLException("Cannot open data folder", null, 14, e);
         }
-        String url = configuredUrl == null || configuredUrl.isBlank() ? DEFAULT_URL : configuredUrl;
-        if (!url.startsWith("jdbc:mysql:")) {
-            throw new DatabaseFailure.ConfigurationException(DatabaseFailure.INVALID_URL);
-        }
-        return DriverManager.getConnection(url, user, password);
+        SQLiteConfig config = new SQLiteConfig();
+        config.enforceForeignKeys(true);
+        config.setBusyTimeout(5000);
+        config.setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE);
+        return config.createConnection("jdbc:sqlite:" + db);
     }
 }

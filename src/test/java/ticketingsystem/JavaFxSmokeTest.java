@@ -1,79 +1,323 @@
-package ticketingsystem.controller;
+package ticketingsystem;
 
-import ticketingsystem.Main;
-import ticketingsystem.model.Account;
-import ticketingsystem.model.DashboardSummary;
+import java.nio.file.Path;
+import java.nio.file.Files;
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
 import ticketingsystem.model.Role;
+import ticketingsystem.model.SupportTicket;
+import ticketingsystem.service.AuthService;
 import ticketingsystem.service.TicketService;
-import java.util.List;
-import java.util.Map;
-import javafx.scene.layout.VBox;
-
-import java.util.concurrent.FutureTask;
-import java.util.concurrent.TimeUnit;
+import java.util.UUID;
+import java.util.concurrent.*;
 import javafx.application.Platform;
-import javafx.scene.control.Button;
-import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
+import javafx.scene.control.*;
 import javafx.scene.layout.BorderPane;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
-@EnabledIfEnvironmentVariable(named = "TICKETING_GUI_CHECK", matches = "true")
 class JavaFxSmokeTest {
-    @Test void opensThemedSignInAndRegistrationAtDesktopSizes() throws Exception {
-        FutureTask<Void> check = new FutureTask<>(() -> {
-            Stage stage = new Stage();
-            try {
+    private Stage stage;
+    private BorderPane root;
+
+    @Test void bootstrapSignInAndNavigate(@TempDir Path dir) throws Exception {
+        System.setProperty("helpdesk.data", dir.toString());
+        if (!Boolean.getBoolean("helpdesk.nativeTest")) {
+            System.setProperty("glass.platform", "Monocle");
+            System.setProperty("monocle.platform", "Headless");
+            System.setProperty("headless.geometry", "1600x1050-32");
+        }
+        System.setProperty("prism.order", "sw");
+        String secret = UUID.randomUUID().toString();
+        Platform.startup(() -> Platform.setImplicitExit(false));
+        try {
+            fx(() -> {
+                stage = new Stage();
                 new Main().start(stage);
                 assertTrue(stage.isShowing());
                 assertEquals(Main.APP_NAME, stage.getTitle());
                 assertTrue(stage.getScene().getStylesheets().get(0).endsWith("obsidian.css"));
-                BorderPane root = (BorderPane) stage.getScene().getRoot();
-
-                for (double width : new double[]{760, 1180}) {
-                    stage.setWidth(width);
-                    stage.setHeight(width == 760 ? 540 : 760);
-                    findButton(root, "Create a requester account").fire();
-                    root.applyCss();
-                    root.layout();
+                root = (BorderPane) stage.getScene().getRoot();
+                return null;
+            });
+            ready();
+            resize(760, 540);
+            fx(() -> {
+                assertAuthenticationFits();
+                capture("administrator-setup-compact");
+                ScrollPane scroll = (ScrollPane) root.getCenter();
+                scroll.setVvalue(1);
+                layout();
+                capture("administrator-setup-compact-bottom");
+                return null;
+            });
+            resize(1180, 760);
+            fx(() -> {
+                assertAuthenticationFits();
+                capture("administrator-setup");
+                fill("username", "owner");
+                fill("fullName", "Test Owner");
+                fill("email", "owner@example.org");
+                fill("password", secret);
+                fill("confirmation", secret);
+                button("Create administrator").fire();
+                return null;
+            });
+            ready();
+            // Exercise the actual registration form before creating the remaining fixtures.
+            fx(() -> {
+                button("Create a requester account").fire();
+                assertAuthenticationFits();
+                capture("registration");
+                fill("username", "customer");
+                fill("fullName", "Demo Customer");
+                fill("email", "customer@example.org");
+                fill("password", secret);
+                fill("confirmation", "different-password");
+                button("Create account").fire();
+                assertTrue(((Label) root.lookup(".feedback")).getText().contains("do not match"));
+                fill("password", "short");
+                fill("confirmation", "short");
+                button("Create account").fire();
+                return null;
+            });
+            ready();
+            fx(() -> {
+                assertTrue(((Label) root.lookup(".feedback")).getText().contains("8"));
+                fill("password", secret);
+                fill("confirmation", secret);
+                button("Create account").fire();
+                return null;
+            });
+            ready();
+            fx(() -> {
+                assertTrue(button("Sign in").isDefaultButton());
+                return null;
+            });
+            // Populate only the temporary test database with realistic demonstration records.
+            AuthService fixture = new AuthService();
+            fixture.register("technician", "Demo Technician", "technician@example.org", secret.toCharArray());
+            fixture.register("support", "Demo Support", "support@example.org", secret.toCharArray());
+            fixture.login("owner", secret.toCharArray());
+            long technician = fixture.accounts().stream().filter(a -> a.username().equals("technician")).findFirst().orElseThrow().id();
+            fixture.setAccess(technician, Role.TECHNICIAN, true);
+            long support = fixture.accounts().stream().filter(a -> a.username().equals("support")).findFirst().orElseThrow().id();
+            fixture.setAccess(support, Role.TECHNICIAN, true);
+            fixture.login("customer", secret.toCharArray());
+            TicketService service = new TicketService(fixture);
+            service.create("Lab network outage", "Cannot connect to the lab network.", "Network", SupportTicket.Priority.HIGH);
+            service.create("Workstation fails to boot", "Desktop does not power on.", "Hardware", SupportTicket.Priority.MEDIUM);
+            service.create("Software installation", "Required application will not install.", "Software", SupportTicket.Priority.LOW);
+            fixture.login("owner", secret.toCharArray());
+            service.assign(service.list().stream().filter(t -> t.category().equals("Network")).findFirst().orElseThrow(), technician);
+            // Additional real records in the temporary SQLite database make each lifecycle
+            // status visible while preserving the requester and technician scope checks.
+            long work = service.create("Lab switch configuration", "Configure the replacement network switch.", "Network", SupportTicket.Priority.HIGH);
+            service.assign(ticket(service, work), support);
+            service.transition(ticket(service, work), SupportTicket.Status.IN_PROGRESS, "");
+            long repair = service.create("Replace damaged monitor", "A lab display shows a persistent hardware fault.", "Hardware", SupportTicket.Priority.MEDIUM);
+            service.assign(ticket(service, repair), support);
+            service.transition(ticket(service, repair), SupportTicket.Status.IN_PROGRESS, "");
+            service.transition(ticket(service, repair), SupportTicket.Status.RESOLVED, "Display replaced and tested.");
+            long update = service.create("Install teaching application", "Install the required application on a lab machine.", "Software", SupportTicket.Priority.LOW);
+            service.assign(ticket(service, update), support);
+            service.transition(ticket(service, update), SupportTicket.Status.IN_PROGRESS, "");
+            service.transition(ticket(service, update), SupportTicket.Status.RESOLVED, "Application installed and verified.");
+            service.transition(ticket(service, update), SupportTicket.Status.CLOSED, "");
+            service.create("Printer unavailable", "The shared printer is not responding.", "Hardware", SupportTicket.Priority.MEDIUM);
+            fixture.logout();
+            for (double width : new double[]{760, 1180}) {
+                resize(width, width == 760 ? 540 : 760);
+                fx(() -> {
+                    button("Create a requester account").fire();
+                    layout();
                     assertInstanceOf(ScrollPane.class, root.getCenter());
-                    assertTrue(root.lookupAll(".heading").stream()
-                            .anyMatch(node -> node instanceof Label label && label.getText().equals("Create your account")));
-                    assertFalse(findButton(root, "Create account").isDisabled());
-                    findButton(root, "Back to sign in").fire();
-                    assertTrue(findButton(root, "Sign in").isDefaultButton());
-                }
-                VBox dashboard = new VBox();
-                root.setCenter(dashboard);
-                DashboardView.render(dashboard, new Account(1, "user", "Test User", "example@example.org", Role.USER, true),
-                        new TicketService.Dashboard(new DashboardSummary(0, Map.of(), 0, null), List.of(), List.of()),
-                        new javafx.scene.control.TableView<>(), () -> {}, id -> {}, false);
-                root.applyCss();
-                root.layout();
-                assertEquals(5, dashboard.lookupAll(".kpi").size());
-                assertEquals(1, dashboard.lookupAll(".hero").size());
-            } finally {
-                stage.close();
+                    assertFalse(button("Create account").isDisabled());
+                    assertAuthenticationFits();
+                    if (width == 760) capture("registration-compact");
+                    else capture("registration");
+                    button("Back to sign in").fire();
+                    assertTrue(button("Sign in").isDefaultButton());
+                    assertAuthenticationFits();
+                    if (width == 760) capture("login-compact");
+                    return null;
+                });
             }
-            return null;
-        });
-        Platform.startup(check);
-        try {
-            check.get(20, TimeUnit.SECONDS);
+            fx(() -> {
+                assertTrue(root.lookup("#username").isFocusTraversable());
+                assertTrue(root.lookup("#password").isFocusTraversable());
+                assertTrue(button("Sign in").isFocusTraversable());
+                capture("login");
+                fill("username", "owner");
+                fill("password", secret);
+                button("Sign in").fire();
+                return null;
+            });
+            ready();
+            resize(1440, 1000);
+            fx(() -> {
+                assertCoreDashboard(7);
+                capture("administrator-dashboard");
+                return null;
+            });
+            resize(760, 540);
+            fx(() -> {
+                ScrollPane scroll = (ScrollPane) root.getCenter();
+                assertTrue(scroll.getContent().getLayoutBounds().getWidth() <= scroll.getViewportBounds().getWidth() + 2,
+                        "Dashboard must fit the compact viewport");
+                capture("compact-dashboard");
+                return null;
+            });
+            resize(1180, 760);
+            for (String screen : new String[]{"Users & Roles","Categories","Reports","Analytics","Create Ticket","All Tickets","Sign out"}) {
+                fx(() -> { button(screen).fire(); return null; });
+                ready();
+                if (!screen.equals("Sign out")) {
+                    fx(() -> { capture(screen.toLowerCase(java.util.Locale.ROOT).replace(" & ", "-").replace(" ", "-")); return null; });
+                }
+                if (screen.equals("All Tickets")) {
+                    fx(() -> {
+                        TableView<?> queue = (TableView<?>) root.lookup(".table-view");
+                        queue.getSelectionModel().selectFirst();
+                        button("Open selected").fire();
+                        return null;
+                    });
+                    ready();
+                    fx(() -> {
+                        assertFalse(button("Assign technician").isDisabled());
+                        capture("ticket-detail");
+                        return null;
+                    });
+                }
+            }
+            for (String role : new String[]{"technician", "customer"}) {
+                fx(() -> {
+                    assertTrue(button("Sign in").isDefaultButton());
+                    fill("username", role);
+                    fill("password", secret);
+                    button("Sign in").fire();
+                    return null;
+                });
+                ready();
+                resize(1440, 1000);
+                fx(() -> {
+                    assertCoreDashboard(role.equals("technician") ? 1 : 3);
+                    capture(role + "-dashboard");
+                    button(role.equals("technician") ? "Assigned Tickets" : "My Tickets").fire();
+                    return null;
+                });
+                ready();
+                fx(() -> {
+                    TableView<?> queue = (TableView<?>) root.lookup(".table-view");
+                    assertEquals(role.equals("technician") ? 1 : 3, queue.getItems().size());
+                    assertTrue(queue.isFocusTraversable());
+                    capture(role + "-queue");
+                    queue.getSelectionModel().selectFirst();
+                    button("Open selected").fire();
+                    return null;
+                });
+                ready();
+                fx(() -> {
+                    capture(role + "-ticket-detail");
+                    if (role.equals("technician")) {
+                        assertTrue(root.lookupAll(".button").stream().anyMatch(node ->
+                                node instanceof Button button && button.getText().startsWith("Move to ")));
+                    }
+                    button("Sign out").fire();
+                    return null;
+                });
+                ready();
+            }
+            fx(() -> { assertTrue(button("Sign in").isDefaultButton()); return null; });
         } finally {
+            fx(() -> { if (stage != null) stage.close(); return null; });
             Platform.exit();
+            System.clearProperty("helpdesk.data");
         }
     }
 
-    private static Button findButton(BorderPane root, String text) {
-        root.applyCss();
-        root.layout();
+    private static <T> T fx(Callable<T> action) throws Exception {
+        FutureTask<T> task = new FutureTask<>(action);
+        Platform.runLater(task);
+        return task.get(20, TimeUnit.SECONDS);
+    }
+
+    private void ready() throws Exception {
+        for (int i = 0; i < 400; i++) {
+            if (fx(() -> { layout(); return !root.isDisabled(); })) return;
+            Thread.sleep(50);
+        }
+        fail("UI still busy");
+    }
+
+    private void resize(double width, double height) throws Exception {
+        fx(() -> {
+            stage.setWidth(width);
+            stage.setHeight(height);
+            return null;
+        });
+        for (int attempt = 0; attempt < 100; attempt++) {
+            if (fx(() -> {
+                layout();
+                return Math.abs(root.getWidth() - width) < 30 && Math.abs(root.getHeight() - height) < 45;
+            })) return;
+            Thread.sleep(30);
+        }
+        fail("Window did not resize to " + width + " x " + height);
+    }
+
+    private static SupportTicket ticket(TicketService service, long id) throws Exception {
+        return service.list().stream().filter(row -> row.id() == id).findFirst().orElseThrow();
+    }
+
+    private void assertCoreDashboard(long expectedTotal) {
+        layout();
+        assertEquals(6, root.lookupAll(".kpi").size());
+        assertEquals(1, root.lookupAll(".core-hero").size());
+        var total = root.lookupAll(".kpi").stream().filter(node -> node.getStyleClass().contains("gold"))
+                .findFirst().orElseThrow();
+        assertEquals(Long.toString(expectedTotal), ((Label) total.lookup(".number")).getText());
+    }
+
+    private void assertAuthenticationFits() {
+        layout();
+        ScrollPane scroll = (ScrollPane) root.getCenter();
+        assertTrue(scroll.getContent().getLayoutBounds().getWidth() <= scroll.getViewportBounds().getWidth() + 2,
+                "Authentication must fit the available width");
+        assertTrue(root.lookup("#username").isFocusTraversable());
+        assertTrue(root.lookup("#password").isFocusTraversable());
+        assertNotNull(root.lookup(".auth-field-row .core-icon"));
+    }
+
+    private void capture(String name) throws Exception {
+        String directory = System.getProperty("helpdesk.screenshots");
+        if (directory == null) return;
+        layout();
+        javafx.scene.SnapshotParameters parameters = new javafx.scene.SnapshotParameters();
+        parameters.setViewport(new javafx.geometry.Rectangle2D(0, 0, root.getWidth(), root.getHeight()));
+        var snapshot = root.snapshot(parameters, null);
+        int width = (int) snapshot.getWidth(), height = (int) snapshot.getHeight();
+        int[] pixels = new int[width * height];
+        snapshot.getPixelReader().getPixels(0, 0, width, height,
+                javafx.scene.image.PixelFormat.getIntArgbInstance(), pixels, 0, width);
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        image.setRGB(0, 0, width, height, pixels, 0, width);
+        Path output = Path.of(directory);
+        Files.createDirectories(output);
+        ImageIO.write(image, "png", output.resolve(name + ".png").toFile());
+    }
+
+    private void layout() { root.applyCss(); root.layout(); }
+    private void fill(String id, String text) {
+        layout();
+        ((TextField)root.lookup("#" + id)).setText(text);
+    }
+    private Button button(String text) {
+        layout();
         return root.lookupAll(".button").stream()
                 .filter(node -> node instanceof Button button && text.equals(button.getText()))
-                .map(Button.class::cast)
-                .findFirst().orElseThrow(() -> new AssertionError("Missing button: " + text));
+                .map(Button.class::cast).findFirst().orElseThrow(() -> new AssertionError("Missing button " + text));
     }
 }

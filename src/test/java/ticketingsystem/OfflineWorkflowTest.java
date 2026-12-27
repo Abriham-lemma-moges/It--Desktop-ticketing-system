@@ -43,6 +43,37 @@ class OfflineWorkflowTest {
         return desk.list().stream().filter(t -> t.id() == id).findFirst().orElseThrow();
     }
 
+    @Test void notificationsFollowTicketVisibilityBeforeApplyingTheFeedLimit() throws Exception {
+        long technician = add("tech", Role.TECHNICIAN);
+        add("student", Role.USER);
+        login("student");
+        long visible = desk.create("Lab outage", "No connectivity", "Network", Priority.HIGH);
+        login("owner");
+        desk.assign(row(visible), technician);
+        long privateTicket = desk.create("Printer issue", "Paper jam", "Hardware", Priority.LOW);
+        for (int i = 0; i < 100; i++) {
+            desk.comment(row(privateTicket), "Update " + i);
+        }
+
+        List<TicketActivity> audit = desk.auditLog();
+        assertTrue(audit.size() > 100);
+        for (int i = 1; i < audit.size(); i++) {
+            assertTrue(audit.get(i - 1).id() > audit.get(i).id(), "Newest event must come first");
+        }
+        assertEquals(100, desk.activity().size());
+        assertEquals(audit.subList(0, 100), desk.activity());
+        assertTrue(desk.activity().stream().allMatch(event -> event.ticketId() == privateTicket));
+
+        List<TicketActivity> expected = audit.stream().filter(event -> event.ticketId() == visible).toList();
+        assertFalse(expected.isEmpty());
+        for (String username : List.of("student", "tech")) {
+            login(username);
+            assertEquals(expected, desk.activity(), username);
+            assertEquals(expected, desk.dashboard().activity(), username);
+            assertThrows(UnauthorizedActionException.class, desk::auditLog);
+        }
+    }
+
     @Test void authenticationAndAccess() throws Exception {
         assertThrows(IllegalArgumentException.class, () -> auth.bootstrap("again", "Owner", "again@example.org", password));
         long id = add("student", Role.USER);

@@ -1,3 +1,29 @@
+
+Ticket Manager Module 
+
+Overview
+
+This module implements the core ticket management logic, main JavaFX application entry point, and JUnit test suites for the IT Desktop Ticketing System. It enables users and IT staff to create, search, count, and display support tickets.
+
+Key Features Implemented
+
+• Ticket Search: Search and retrieve specific tickets from the system.
+• Ticket Counting: Track and calculate total or filtered ticket counts.
+• Ticket Display: Format and display ticket details in the application.
+• Main JavaFX Application: Provides the primary JavaFX application entry point (src/ticketingsystem) to launch the desktop interface.
+
+
+Testing
+
+This feature includes automated JUnit tests to verify core functionality before merging into main:
+• TicketTest.java – Validates ticket attributes and status updates.
+• TicketManagerTest – Verifies ticket creation, search accuracy, counting, and display output.
+• UserJUnitTest & WorkflowTest – Ensures proper user handling and workflow state changes.
+
+Contributor
+
+• Adimasu Fanta (adimasu-fanta140)
+
 # IT Help Desk Ticketing System
 
 CS 2010 · Group 4 · Space Science and Engineering
@@ -42,3 +68,4 @@ The installer is unsigned. The professor needs only the resulting installer. The
 Windows uses %LOCALAPPDATA%\ITHelpDeskData\helpdesk.db. Before upgrading, close ITHelpDesk and back up the original %LOCALAPPDATA%\ITHelpDesk folder outside the installation directory. The installer copies legacy helpdesk.db and verifies SHA-256 before removing the old application. Conflicting files, locks or SQLite sidecars block migration. Check %TEMP%\ITHelpDesk-migration.log on failure. Keep both copies and any sidecars for recovery. Never remove a journal or WAL manually. The fallback is ~/.ithelpdesk/helpdesk.db. Close all instances before copying the entire data directory including sidecar files. Keep backups secure. Restore only with the app closed and keep a copy of the previous folder. A CSV cannot restore a database. The file is unencrypted. Protect it with OS permissions and avoid shared drives. The JVM property helpdesk.data overrides the directory for tests.
 
 The original database/ scripts are historical MySQL references. Do not run them for SQLite. The live schema is src/main/resources/ticketingsystem/database/001_initial.sql.
+

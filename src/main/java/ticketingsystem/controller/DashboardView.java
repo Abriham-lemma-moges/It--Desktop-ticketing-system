@@ -28,9 +28,7 @@ final class DashboardView {
                        Runnable viewAll, Runnable createTicket, Consumer<Long> open, boolean analytics) {
         List<SupportTicket> rows = dashboard.rows();
         if (!analytics) {
-            VBox titles = new VBox(6, text(role(actor.role()).toUpperCase(Locale.ROOT) + " DASHBOARD", "hero-role"),
-                    text("Network Intelligence Core", "hero-title"),
-                    text("IT Help Desk Ticketing System", "hero-subtitle"),
+            VBox titles = new VBox(6, text(role(actor.role()).toUpperCase(Locale.ROOT) + " DASHBOARD", "hero-title"),
                     text("Welcome, " + actor.fullName(), "hero-description"));
             Button view = new Button("View tickets");
             view.setOnAction(event -> viewAll.run());

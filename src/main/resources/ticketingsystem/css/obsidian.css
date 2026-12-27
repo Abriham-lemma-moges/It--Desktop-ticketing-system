@@ -579,7 +579,8 @@
 .core-hero-shade-compact {
     -fx-background-color: linear-gradient(to right, #0b2039f5, #102b48e5);
 }
-.core-hero > VBox { -fx-padding: 18 0 18 22; }
+.core-hero { -fx-min-height: 120; }
+.core-hero > VBox { -fx-padding: 5 0 5 22; }
 .core-hero .hero-role { -fx-text-fill: #80d5f9; -fx-font-size: 12px; }
 .core-hero .hero-title { -fx-font-size: 30px; -fx-text-fill: #f2f9ff; }
 .core-hero .dashboard-heading { -fx-font-size: 33px; -fx-font-weight: bold; }

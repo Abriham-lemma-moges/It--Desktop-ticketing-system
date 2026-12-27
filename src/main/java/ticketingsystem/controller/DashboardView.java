@@ -55,11 +55,9 @@ final class DashboardView {
             StackPane.setAlignment(titles, Pos.CENTER_LEFT);
             banner.getStyleClass().addAll("hero", "core-hero");
             banner.setMinWidth(0);
-            banner.setPrefHeight(252);
             var wide = banner.widthProperty().greaterThanOrEqualTo(650);
-            banner.prefHeightProperty().bind(javafx.beans.binding.Bindings.when(wide).then(252).otherwise(205));
             titles.maxWidthProperty().bind(javafx.beans.binding.Bindings.when(wide)
-                    .then(banner.widthProperty().multiply(.44).subtract(20))
+                    .then(javafx.beans.binding.Bindings.max(440, banner.widthProperty().multiply(.44).subtract(20)))
                     .otherwise(banner.widthProperty().subtract(48)));
             wide.addListener((obs, wasWide, isWide) -> {
                 if (isWide) shade.getStyleClass().remove("core-hero-shade-compact");

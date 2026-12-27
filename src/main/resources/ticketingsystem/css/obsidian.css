@@ -249,7 +249,8 @@
 }
 .sidebar-brand { -fx-padding: 9 5 14 5; }
 .brand { -fx-font-size: 19px; -fx-text-fill: #e8f7ff; }
-.brand-caption { -fx-font-size: 11px; -fx-text-fill: #a7c7df; }
+.sidebar-product { -fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #e8f7ff; }
+.sidebar-brand-name { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #a7c7df; }
 .identity {
     -fx-background-color: #152d47;
     -fx-border-color: #315a79;

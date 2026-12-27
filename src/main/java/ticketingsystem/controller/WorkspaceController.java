@@ -231,8 +231,11 @@ public final class WorkspaceController {
         };
         VBox sidebar = new VBox(5);
         sidebar.getStyleClass().add("sidebar");
-        VBox wordmark = new VBox(1, label("NEXUS APEX", "brand"),
-                label("IT Help Desk System", "brand-caption"));
+        Label product = DashboardView.text(Main.APP_NAME, "sidebar-product");
+        product.setMinHeight(Region.USE_PREF_SIZE);
+        VBox wordmark = new VBox(3, product, label("NEXUS APEX", "sidebar-brand-name"));
+        wordmark.setMinWidth(0);
+        HBox.setHgrow(wordmark, javafx.scene.layout.Priority.ALWAYS);
         HBox brand = new HBox(8, DashboardView.diamond(), wordmark);
         brand.getStyleClass().add("sidebar-brand");
         Label name = DashboardView.text(actor.fullName(), "identity-name");

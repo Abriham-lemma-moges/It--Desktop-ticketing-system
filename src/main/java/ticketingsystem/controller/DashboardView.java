@@ -31,11 +31,16 @@ final class DashboardView {
             String dashboardRole = actor.role() == Role.USER ? "User" : role(actor.role());
             Label heading = text(dashboardRole + " Dashboard", "hero-title");
             heading.getStyleClass().add("dashboard-heading");
-            VBox titles = new VBox(6, heading,
-                    text("Welcome, " + actor.fullName(), "hero-description"));
+            Label welcome = text("Welcome, " + actor.fullName(), "hero-description");
+            welcome.setWrapText(false);
+            welcome.setMinWidth(0);
+            welcome.setTooltip(new Tooltip(welcome.getText()));
+            VBox titles = new VBox(4, heading, welcome);
             Button view = new Button("View tickets");
             view.setOnAction(event -> viewAll.run());
-            FlowPane quickActions = new FlowPane(8, 6);
+            FlowPane quickActions = new FlowPane(10, 6);
+            quickActions.setAlignment(Pos.CENTER_LEFT);
+            quickActions.setMinWidth(0);
             if (actor.role() != Role.TECHNICIAN) {
                 Button create = new Button("New ticket");
                 create.getStyleClass().add("primary");
@@ -43,6 +48,7 @@ final class DashboardView {
                 quickActions.getChildren().add(create);
             }
             quickActions.getChildren().add(view);
+            VBox.setMargin(quickActions, new javafx.geometry.Insets(3, 0, 0, 0));
             titles.getChildren().add(quickActions);
             titles.setAlignment(Pos.CENTER_LEFT);
             titles.setMinWidth(0);

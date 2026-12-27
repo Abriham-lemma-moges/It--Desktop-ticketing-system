@@ -1,44 +1,211 @@
 # IT Help Desk Ticketing System
 
-CS 2010 · Group 4 · Space Science and Engineering
+### NEXUS APEX — Version 1.5.0
 
-Java 17, JavaFX 21, FXML, CSS, Maven and SQLite JDBC. This application runs offline. No database server is required. JavaFX replaces Swing in the original proposal. Confirm this with the instructor.
+**Course:** Object-Oriented Programming (CS 2010)  
+**Group:** Group 4  
+**Department:** Space Science and Engineering
 
-## Run from source
+## Overview
 
-Use a full JDK 17 and Maven 3.9+. Run these commands from the directory containing pom.xml. Initial dependency downloads need internet access. The second command requires a desktop.
+The IT Help Desk Ticketing System is a Java-based desktop application designed to simplify the reporting, assignment, tracking and resolution of technical support requests.
 
-    mvn -B clean verify
-    mvn javafx:run
+The system provides dedicated workspaces for administrators, technicians and requesters, with role-based access control, automated ticket assignment, deadline tracking and database management.
 
-## First use
+The application operates offline using a local SQLite database.
 
-1. Have the trusted owner launch first. Create the administrator with a unique password of 8–128 characters. Store it securely. There is no built-in recovery password.
-2. Register a requester for each student and prospective technician. Usernames allow 3–64 letters, digits, dots, underscores or hyphens.
-3. Sign in as administrator. Open Users & Roles. Choose a technician candidate, select TECHNICIAN, check Active and save.
-4. Use the same OS profile for all application roles. Each Windows user has a separate database. Computers do not synchronize.
-5. Follow [the demonstration guide](docs/DEFENSE.md).
+## Download the Application
 
-## Windows installer
+- [Windows Installer v1.5.0](https://github.com/Abriham-lemma-moges/It--Desktop-ticketing-system/releases/download/v1.5.0/ITHelpDesk-1.5.0.exe)
+- [Portable Application v1.5.0](https://github.com/Abriham-lemma-moges/It--Desktop-ticketing-system/releases/download/v1.5.0/ITHelpDesk-1.5.0-portable.zip)
+- [Release Page](https://github.com/Abriham-lemma-moges/It--Desktop-ticketing-system/releases/tag/v1.5.0)
 
-The ZIP contains the source and packaging configuration. No EXE is included. After review, place the extracted contents at the repository root. Verify pom.xml, src, packaging and both .github/workflows files are present. Browser uploads may omit hidden directories. Create missing workflows using the web editor with their complete paths. Uploading an unopened ZIP does not run a workflow.
+The Windows packages include the required Java runtime, JavaFX and SQLite components. A separate Java installation is not required.
 
-The Windows installer workflow triggers on pushes to feature/abriham-oop-file-storage. Manual Run workflow is available if the workflow also exists on the default branch. Select the correct branch. Open Actions → Windows installer → successful run → Artifacts → ITHelpDesk-Windows-x64. Extract and compare the SHA-256 checksum before running the installer. No release is published.
+## Main Features
 
-Alternatively use a Windows x64 build computer with a JDK 17 selected via JAVA_HOME, Maven, PowerShell and WiX 3.14 with candle.exe and light.exe on PATH.
+- Secure authentication and account registration
+- Administrator, technician and requester dashboards
+- Ticket creation, assignment and reassignment
+- Automated technician assignment
+- Ticket priority and status management
+- Service Level Agreement (SLA) deadline tracking
+- Overdue ticket identification
+- Ticket search and filtering
+- Dashboard statistics and charts
+- Notifications and ticket activity history
+- Category management
+- CSV report export
+- Database backup and recovery
+- Responsive desktop interface
 
-    ./packaging/windows/build-installer.ps1
+## User Roles
 
-Output includes dist/ITHelpDesk-<version>.exe, dist/ITHelpDesk-<version>-portable.zip and SHA-256 checksums. Extract the entire portable archive and run ITHelpDesk/ITHelpDesk.exe. The installer and portable edition include Java and SQLite and share the same per-user data directory. The Maven JAR version is independent of the installer version. The NEXUS APEX local release defaults to 1.5.0. For later local builds supply -InstallerVersion with a three-part version higher than every distributed build. Use the same Windows workflow file for releases to preserve its run counter. Actions starts at 1.5.1 and allocates 100 build numbers per run for retries, increasing the minor component every 600 runs. A retry of an older run stays below more recent runs. Distribute the latest run only.
+| Role | Responsibilities |
+|---|---|
+| Administrator | Manage accounts, assign tickets, monitor operations, generate reports and manage database backups |
+| Technician | View assigned tickets, update progress, add comments and resolve technical issues |
+| Requester | Submit tickets, monitor progress and close or reopen eligible tickets |
 
-Close all copies and back up the data directory before upgrading. Run the newer installer under the same Windows account. Keep the original per-user scope and upgrade UUID. Do not uninstall or delete the data folder first. A repeated installation of the same version can still return Windows error 1638.
+## Technologies Used
 
-The Windows workflow checks an MSI upgrade from a reconstructed 1.0.0 package using the current payload. It checks one registered installation, an unchanged database checksum and administrator login with ticket history. It runs only on a disposable hosted runner. This does not test the original historical EXE or interactive installer dialogs.
+| Technology | Purpose |
+|---|---|
+| Java 17 | Core application programming |
+| JavaFX 21 | Desktop graphical user interface |
+| FXML | Interface structure |
+| CSS | Interface styling |
+| SQLite | Local database storage |
+| JDBC | Java database connectivity |
+| Maven | Dependency and build management |
+| JUnit 5 | Automated testing |
+| Git and GitHub | Version control and collaboration |
+| WiX and JPackage | Windows application packaging |
 
-The installer is unsigned. The professor needs only the resulting installer. The NEXUS APEX Windows 1.4.0 installer and bundled application startup were verified locally. Clean installation and the complete installed-product upgrade still need a disposable Windows environment. See [verification](docs/VERIFICATION.md).
+## Object-Oriented Programming
 
-## Backup
+The application demonstrates the four fundamental principles of OOP:
 
-Windows uses %LOCALAPPDATA%\ITHelpDeskData\helpdesk.db. Before upgrading, close ITHelpDesk and back up the original %LOCALAPPDATA%\ITHelpDesk folder outside the installation directory. The installer copies legacy helpdesk.db and verifies SHA-256 before removing the old application. Conflicting files, locks or SQLite sidecars block migration. Check %TEMP%\ITHelpDesk-migration.log on failure. Keep both copies and any sidecars for recovery. Never remove a journal or WAL manually. The fallback is ~/.ithelpdesk/helpdesk.db. Close all instances before copying the entire data directory including sidecar files. Keep backups secure. Administrators can use Settings to create a verified .db backup and restore a matching schema. Restoration creates a safety copy and signs out the current session. Close other instances before restoring. Keep a copy of the previous folder. A CSV cannot restore a database. The file is unencrypted. Protect it with OS permissions and avoid shared drives. The JVM property helpdesk.data overrides the directory for tests.
+- **Encapsulation:** Protects object state and controls access through methods.
+- **Inheritance:** Supports specialized user and ticket classes.
+- **Abstraction:** Defines shared responsibilities through abstract classes and interfaces.
+- **Polymorphism:** Enables different implementations of user permissions and ticket behavior.
 
-The original database/ scripts are historical MySQL references. Do not run them for SQLite. The live schema is src/main/resources/ticketingsystem/database/001_initial.sql.
+Additional Java concepts include:
+
+- Method overloading and overriding
+- Generics and collections
+- Exception handling
+- Enumerations
+- Interfaces and abstract classes
+- Composition
+- Multithreading
+- JDBC transactions
+
+## System Architecture
+
+The application follows a layered, MVC-inspired architecture.
+
+```text
+JavaFX User Interface
+          |
+     Controllers
+          |
+       Services
+          |
+     Repositories
+          |
+       SQLite
+```
+
+This separation improves maintainability, testability and organization of the source code.
+
+## Installation
+
+### Windows Installer
+
+1. Download the Windows installer from the release page.
+2. Run the downloaded executable.
+3. Complete the installation.
+4. Launch IT Help Desk Ticketing System.
+
+The installer is unsigned. The portable edition is also available for evaluation.
+
+### Portable Edition
+
+1. Download the portable ZIP archive.
+2. Extract the entire archive.
+3. Open the ITHelpDesk folder.
+4. Run ITHelpDesk.exe.
+
+## Getting Started
+
+1. Create the administrator account during first launch.
+2. Register requester accounts.
+3. Sign in as administrator.
+4. Open Users & Roles to designate technicians.
+5. Create, assign and manage support tickets.
+
+Passwords must contain between 8 and 128 characters.
+
+## Running from Source
+
+Requirements:
+
+- JDK 17
+- Maven 3.9 or later
+
+Clone the repository:
+
+```bash
+git clone https://github.com/Abriham-lemma-moges/It--Desktop-ticketing-system.git
+cd It--Desktop-ticketing-system
+```
+
+Build and test:
+
+```bash
+mvn clean verify
+```
+
+Launch the application:
+
+```bash
+mvn javafx:run
+```
+
+## Testing and Verification
+
+The final development build reported 116 passing Maven tests.
+
+Testing covers:
+
+- Authentication and password validation
+- Role-based access control
+- Ticket creation and assignment
+- Ticket lifecycle transitions
+- Concurrent database updates
+- SLA deadline calculations
+- Database backup and recovery
+- JavaFX interface behavior
+
+The portable application passed startup verification. Full clean-installation and upgrade verification of the v1.5.0 installer remains pending.
+
+## Database and Security
+
+Windows application data is stored at:
+
+```text
+%LOCALAPPDATA%\ITHelpDeskData\helpdesk.db
+```
+
+Passwords are protected using salted PBKDF2-HMAC-SHA256 hashing.
+
+Administrators can create and restore compatible SQLite backups from Settings.
+
+The system operates offline. Different computers and Windows user profiles maintain separate databases and do not automatically synchronize.
+
+Close the application and back up existing data before upgrading.
+
+## Project Documentation
+
+- [Project Defense Guide](docs/DEFENSE.md)
+- [Release Notes](docs/RELEASE-1.5.0.md)
+- [Verification](docs/VERIFICATION.md)
+
+## Development Team
+
+**Group 4**
+
+- Abriham Lemma
+- Kenenisa Temesgen
+- Biftu Nuredin
+- Ashenafi Belayneh
+- Admasu Abebe
+
+## Project Status
+
+Version 1.5.0 — Academic project release.
+
+Developed as part of the Object-Oriented Programming course,
+Department of Space Science and Engineering.

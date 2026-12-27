@@ -178,6 +178,7 @@ class JavaFxSmokeTest {
                     fx(() -> { capture(screen.toLowerCase(java.util.Locale.ROOT).replace(" & ", "-").replace(" ", "-")); return null; });
                 }
                 if (screen.equals("All Tickets")) {
+                    verifyRefreshPreservesFilters();
                     fx(() -> {
                         TableView<?> queue = (TableView<?>) root.lookup(".table-view");
                         queue.getSelectionModel().selectFirst();
@@ -244,6 +245,30 @@ class JavaFxSmokeTest {
         return task.get(20, TimeUnit.SECONDS);
     }
 
+    private void verifyRefreshPreservesFilters() throws Exception {
+        fx(() -> {
+            fill("ticket-search", "network");
+            ((ComboBox<?>) root.lookup("#status-filter")).getSelectionModel().select(SupportTicket.Status.ASSIGNED.ordinal());
+            ((ComboBox<?>) root.lookup("#priority-filter")).getSelectionModel().select(SupportTicket.Priority.HIGH.ordinal());
+            capture("filters-before-refresh");
+            button("Refresh").fire();
+            return null;
+        });
+        ready();
+        fx(() -> {
+            assertEquals("network", ((TextField) root.lookup("#ticket-search")).getText());
+            assertEquals(SupportTicket.Status.ASSIGNED, ((ComboBox<?>) root.lookup("#status-filter")).getValue());
+            assertEquals(SupportTicket.Priority.HIGH, ((ComboBox<?>) root.lookup("#priority-filter")).getValue());
+            TableView<?> queue = (TableView<?>) root.lookup(".table-view");
+            assertEquals(1, queue.getItems().size());
+            assertEquals("Lab network outage", ((SupportTicket) queue.getItems().get(0)).title());
+            capture("filters-after-refresh");
+            button("Clear filters").fire();
+            assertEquals(7, queue.getItems().size());
+            capture("filters-cleared");
+            return null;
+        });
+    }
     private void ready() throws Exception {
         for (int i = 0; i < 400; i++) {
             if (fx(() -> { layout(); return !root.isDisabled(); })) return;

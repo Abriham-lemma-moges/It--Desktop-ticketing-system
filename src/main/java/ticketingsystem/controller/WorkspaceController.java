@@ -427,14 +427,23 @@ public final class WorkspaceController {
     }
 
     private void queue(String initialSearch, boolean own) {
+        queue(initialSearch, own, null, null);
+    }
+
+    private void queue(String initialSearch, boolean own, Status initialStatus, Priority initialPriority) {
         work(tickets::list, rows -> {
             VBox content = page(own ? "My Tickets" : queueName);
             TextField search = new TextField();
             search.setPromptText("Search title, requester, category, or ticket ID");
+            search.setId("ticket-search");
             search.setText(initialSearch);
             ComboBox<Status> status = choice(Status.values());
+            status.setId("status-filter");
+            status.setValue(initialStatus);
             status.setPromptText("All statuses");
             ComboBox<Priority> priority = choice(Priority.values());
+            priority.setId("priority-filter");
+            priority.setValue(initialPriority);
             priority.setPromptText("All priorities");
             FilteredList<SupportTicket> filtered = new FilteredList<>(FXCollections.observableArrayList(rows.stream()
                     .filter(ticket -> !own || ticket.requesterId() == actor.id()).toList()));
@@ -458,7 +467,8 @@ public final class WorkspaceController {
                 search.clear();
                 status.setValue(null);
                 priority.setValue(null);
-            }), button("Refresh", () -> queue(search.getText(), own)));
+            }), button("Refresh", () ->
+                    queue(search.getText(), own, status.getValue(), priority.getValue())));
             content.getChildren().addAll(toolbar, table, open);
         });
     }

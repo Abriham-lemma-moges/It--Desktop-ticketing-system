@@ -28,11 +28,9 @@ final class DashboardView {
                        Runnable viewAll, Runnable createTicket, Consumer<Long> open, boolean analytics) {
         List<SupportTicket> rows = dashboard.rows();
         if (!analytics) {
-            boolean staff = actor.role() != Role.USER;
-            String roleName = role(actor.role());
-            Label heading = text(staff ? roleName + " Dashboard"
-                    : roleName.toUpperCase(Locale.ROOT) + " DASHBOARD", "hero-title");
-            if (staff) heading.getStyleClass().add("dashboard-heading");
+            String dashboardRole = actor.role() == Role.USER ? "User" : role(actor.role());
+            Label heading = text(dashboardRole + " Dashboard", "hero-title");
+            heading.getStyleClass().add("dashboard-heading");
             VBox titles = new VBox(6, heading,
                     text("Welcome, " + actor.fullName(), "hero-description"));
             Button view = new Button("View tickets");

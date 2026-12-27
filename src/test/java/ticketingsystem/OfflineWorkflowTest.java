@@ -143,6 +143,21 @@ class OfflineWorkflowTest {
         }
     }
 
+    @Test void changingPriorityRecalculatesDeadlineFromCreationAndRejectsMissingPriority() throws Exception {
+        long id = desk.create("Lab outage", "No connection", "Network", Priority.LOW);
+        SupportTicket original = row(id);
+        assertThrows(IllegalArgumentException.class, () -> desk.edit(original, original.title(),
+                original.description(), original.category(), null));
+        assertEquals(original, row(id));
+        desk.edit(original, original.title(), original.description(), original.category(), Priority.CRITICAL);
+        SupportTicket updated = row(id);
+        assertEquals(original.created(), updated.created());
+        assertEquals(original.created().plusSeconds(4 * 3600), SlaPolicy.deadline(updated));
+        assertFalse(SlaPolicy.isOverdue(updated, SlaPolicy.deadline(updated)));
+        assertTrue(SlaPolicy.isOverdue(updated, SlaPolicy.deadline(updated).plusMillis(1)));
+        assertFalse(SlaPolicy.isOverdue(original, SlaPolicy.deadline(updated).plusMillis(1)));
+    }
+
     @Test void authenticationAndAccess() throws Exception {
         assertThrows(IllegalArgumentException.class, () -> auth.bootstrap("again", "Owner", "again@example.org", password));
         long id = add("student", Role.USER);

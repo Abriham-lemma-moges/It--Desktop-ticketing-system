@@ -136,7 +136,13 @@ class JavaFxSmokeTest {
                     assertInstanceOf(ScrollPane.class, root.getCenter());
                     assertFalse(button("Create account").isDisabled());
                     assertAuthenticationFits();
-                    if (width == 760) capture("registration-compact");
+                    if (width == 760) {
+                        capture("registration-compact");
+                        ScrollPane registration = (ScrollPane) root.getCenter();
+                        registration.setVvalue(1);
+                        layout();
+                        capture("registration-compact-bottom");
+                    }
                     else capture("registration");
                     button("Back to sign in").fire();
                     assertTrue(button("Sign in").isDefaultButton());
@@ -171,6 +177,12 @@ class JavaFxSmokeTest {
                 return null;
             });
             resize(1180, 760);
+            fx(() -> {
+                assertCoreDashboard(7);
+                capture("administrator-standard");
+                return null;
+            });
+            verifyDashboardInteractions();
             for (String screen : new String[]{"Users & Roles","Categories","Reports","Analytics","Create Ticket","All Tickets","Settings","Sign out"}) {
                 fx(() -> { button(screen).fire(); return null; });
                 ready();
@@ -190,7 +202,8 @@ class JavaFxSmokeTest {
                     fx(() -> {
                         TableView<?> queue = (TableView<?>) root.lookup(".table-view");
                         queue.getSelectionModel().selectFirst();
-                        button("Open selected").fire();
+                        queue.fireEvent(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED,
+                                "", "", javafx.scene.input.KeyCode.ENTER, false, false, false, false));
                         return null;
                     });
                     ready();
@@ -212,11 +225,17 @@ class JavaFxSmokeTest {
                     return null;
                 });
                 ready();
+                resize(760, 540);
+                fx(() -> {
+                    assertCoreDashboard(role.equals("technician") ? 1 : 3);
+                    capture(role + "-compact");
+                    return null;
+                });
                 resize(1440, 1000);
                 fx(() -> {
                     assertCoreDashboard(role.equals("technician") ? 1 : 3);
                     capture(role + "-dashboard");
-                    button(role.equals("technician") ? "Assigned Tickets" : "My Tickets").fire();
+                    button("View tickets").fire();
                     return null;
                 });
                 ready();
@@ -250,6 +269,7 @@ class JavaFxSmokeTest {
                 ready();
             }
             fx(() -> { assertTrue(button("Sign in").isDefaultButton()); return null; });
+            verifyTicketActions(secret);
         } finally {
             fx(() -> { if (stage != null) stage.close(); return null; });
             Platform.exit();
@@ -310,6 +330,13 @@ class JavaFxSmokeTest {
             assertEquals("Lab network outage", ((SupportTicket) queue.getItems().get(0)).title());
             assertFalse(button("Export filtered CSV").isDisabled());
             capture("filters-after-refresh");
+            CheckBox overdue = (CheckBox) root.lookupAll(".check-box").stream()
+                    .filter(node -> node instanceof CheckBox box && box.getText().equals("Overdue only"))
+                    .findFirst().orElseThrow();
+            overdue.fire();
+            assertTrue(queue.getItems().isEmpty());
+            overdue.fire();
+            assertEquals(1, queue.getItems().size());
             fill("ticket-search", "no matching tickets");
             assertTrue(button("Export filtered CSV").isDisabled());
             button("Clear filters").fire();
@@ -332,14 +359,106 @@ class JavaFxSmokeTest {
             stage.setHeight(height);
             return null;
         });
-        for (int attempt = 0; attempt < 100; attempt++) {
+        for (int attempt = 0; attempt < 160; attempt++) {
+            if (attempt > 0 && attempt % 20 == 0) {
+                fx(() -> {
+                    stage.setWidth(width);
+                    stage.setHeight(height);
+                    return null;
+                });
+            }
             if (fx(() -> {
                 layout();
                 return Math.abs(root.getWidth() - width) < 30 && Math.abs(root.getHeight() - height) < 45;
             })) return;
             Thread.sleep(30);
         }
-        fail("Window did not resize to " + width + " x " + height);
+        fail("Window did not resize to " + width + " x " + height + fx(() ->
+                ", actual scene " + root.getWidth() + " x " + root.getHeight()));
+    }
+
+    private void verifyDashboardInteractions() throws Exception {
+        fx(() -> {
+            var pie = root.lookupAll(".chart").stream().filter(javafx.scene.chart.PieChart.class::isInstance)
+                    .map(javafx.scene.chart.PieChart.class::cast).findFirst().orElseThrow();
+            assertEquals(7, pie.getData().stream().mapToDouble(javafx.scene.chart.PieChart.Data::getPieValue).sum());
+            select("distribution-group", "Priority");
+            assertEquals(4, pie.getData().size());
+            select("trend-days", 7);
+            var trend = (javafx.scene.chart.AreaChart<?, ?>) root.lookupAll(".chart").stream()
+                    .filter(javafx.scene.chart.AreaChart.class::isInstance).findFirst().orElseThrow();
+            assertEquals(7, trend.getData().get(0).getData().size());
+            ScrollPane scroll = (ScrollPane) root.getCenter();
+            scroll.setVvalue(1);
+            layout();
+            capture("recent-activity");
+            Button notifications = (Button) root.lookup("#notifications");
+            assertTrue(notifications.getText().contains("23"));
+            notifications.fire();
+            return null;
+        });
+        ready();
+        fx(() -> {
+            assertEquals("Notifications", ((Button) root.lookup("#notifications")).getText());
+            assertEquals(23, root.lookupAll(".activity-item").size());
+            var search = (TextField) root.lookup("#global-search");
+            search.setText("printer");
+            search.fireEvent(new javafx.event.ActionEvent());
+            return null;
+        });
+        ready();
+        fx(() -> {
+            TableView<?> queue = (TableView<?>) root.lookup(".table-view");
+            assertEquals(1, queue.getItems().size());
+            select("status-filter", SupportTicket.Status.ASSIGNED);
+            assertTrue(queue.getItems().isEmpty());
+            button("Clear filters").fire();
+            select("priority-filter", SupportTicket.Priority.HIGH);
+            assertEquals(2, queue.getItems().size());
+            fill("ticket-search", "HD-1");
+            assertEquals(1, queue.getItems().size());
+            button("Clear filters").fire();
+            assertEquals(7, queue.getItems().size());
+            return null;
+        });
+    }
+
+    private void verifyTicketActions(String secret) throws Exception {
+        fx(() -> {
+            fill("username", "owner");
+            fill("password", secret);
+            button("Sign in").fire();
+            return null;
+        });
+        ready();
+        fx(() -> { button("New ticket").fire(); return null; });
+        ready();
+        fx(() -> {
+            fill("ticket-title", "Presentation test");
+            ((TextArea) root.lookup("#ticket-description")).setText("Verify the ticket workflow.");
+            select("ticket-category", "Hardware");
+            button("Save ticket").fire();
+            return null;
+        });
+        ready();
+        fx(() -> { button("Assign least busy technician").fire(); return null; });
+        ready();
+        fx(() -> { button("Move to In progress").fire(); return null; });
+        ready();
+        fx(() -> {
+            assertFalse(button("Move to Resolved").isDisabled());
+            assertTrue(root.lookupAll(".history-entry").size() >= 4);
+            button("Sign out").fire();
+            return null;
+        });
+        ready();
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> void select(String id, T value) {
+        ComboBox<T> control = (ComboBox<T>) root.lookup("#" + id);
+        control.setValue(value);
+        control.fireEvent(new javafx.event.ActionEvent());
     }
 
     private static SupportTicket ticket(TicketService service, long id) throws Exception {
@@ -363,6 +482,16 @@ class JavaFxSmokeTest {
         assertTrue(root.lookup("#username").isFocusTraversable());
         assertTrue(root.lookup("#password").isFocusTraversable());
         assertNotNull(root.lookup(".auth-field-row .core-icon"));
+        var card = root.lookup(".auth-panel");
+        var bounds = card.localToScene(card.getLayoutBounds());
+        var viewport = scroll.lookup(".viewport");
+        var area = viewport.localToScene(viewport.getLayoutBounds());
+        assertEquals(area.getCenterX(), bounds.getCenterX(), 2, "Card centered horizontally");
+        if (bounds.getHeight() <= area.getHeight() - 36)
+            assertEquals(area.getCenterY(), bounds.getCenterY(), 2, "Card centered vertically");
+        assertEquals(Main.APP_NAME, ((Label) root.lookup(".auth-product")).getText());
+        assertTrue(((Label) root.lookup(".auth-product")).getFont().getSize()
+                > ((Label) root.lookup(".auth-compact-brand")).getFont().getSize());
     }
 
     private void capture(String name) throws Exception {

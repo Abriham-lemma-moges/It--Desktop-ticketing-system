@@ -191,6 +191,7 @@ public final class WorkspaceController {
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.setPannable(true);
         root.setCenter(scroll);
+        javafx.application.Platform.runLater(username::requestFocus);
     }
 
     private void shell() {
@@ -464,10 +465,12 @@ public final class WorkspaceController {
             status.setId("status-filter");
             status.setValue(initialStatus);
             status.setPromptText("All statuses");
+            status.setAccessibleText("Filter by status");
             ComboBox<Priority> priority = choice(Priority.values());
             priority.setId("priority-filter");
             priority.setValue(initialPriority);
             priority.setPromptText("All priorities");
+            priority.setAccessibleText("Filter by priority");
             CheckBox overdue = new CheckBox("Overdue only");
             overdue.setSelected(overdueOnly);
             FilteredList<SupportTicket> filtered = new FilteredList<>(FXCollections.observableArrayList(rows.stream()
@@ -513,6 +516,16 @@ public final class WorkspaceController {
     private TableView<SupportTicket> ticketTable() {
         TableView<SupportTicket> table = new TableView<>();
         table.setPlaceholder(new Label("No matching tickets."));
+        table.setAccessibleText("Tickets. Select a row and press Enter to open it.");
+        table.setOnKeyPressed(event -> {
+            if (event.getCode() == javafx.scene.input.KeyCode.ENTER && !event.isConsumed()) {
+                SupportTicket selected = table.getSelectionModel().getSelectedItem();
+                if (selected != null) {
+                    event.consume();
+                    detail(selected);
+                }
+            }
+        });
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setMinWidth(0);
 
@@ -881,6 +894,7 @@ public final class WorkspaceController {
     private static VBox field(String title, Control control) {
         Label label = new Label(title);
         label.setLabelFor(control);
+        control.setAccessibleText(title);
         control.setMaxWidth(Double.MAX_VALUE);
         VBox box = new VBox(5, label, control);
         box.setMaxWidth(620);
@@ -938,7 +952,9 @@ public final class WorkspaceController {
 
         private VBox field(String title) {
             Label label = new Label(title);
-            label.setLabelFor(masked);
+            label.labelForProperty().bind(javafx.beans.binding.Bindings.when(show.selectedProperty())
+                    .then(visible).otherwise(masked));
+            label.setWrapText(true);
             masked.setAccessibleText(title);
             visible.setAccessibleText(title);
             return new VBox(5, label, new StackPane(masked, visible), show);

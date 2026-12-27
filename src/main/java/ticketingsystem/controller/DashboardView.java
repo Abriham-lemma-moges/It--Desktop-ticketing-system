@@ -292,10 +292,20 @@ final class DashboardView {
     }
 
     private static HBox kpi(CoreVisuals.Icon symbol, String title, long count, String accent) {
-        VBox values = new VBox(3, text(title, "metric-label"), text(Long.toString(count), "number"));
+        Label caption = text(title, "metric-label");
+        Label number = text(Long.toString(count), "number");
+        caption.setWrapText(false);
+        number.setWrapText(false);
+        VBox values = new VBox(2, caption, number);
+        values.setMinWidth(0);
+        HBox.setHgrow(values, javafx.scene.layout.Priority.ALWAYS);
         StackPane icon = CoreVisuals.icon(symbol);
         icon.getStyleClass().add("metric-icon");
         HBox box = new HBox(10, icon, values);
+        box.spacingProperty().bind(javafx.beans.binding.Bindings.when(box.widthProperty().lessThan(145))
+                .then(4.0).otherwise(10.0));
+        box.setAccessibleText(title + ": " + count);
+        Tooltip.install(box, new Tooltip(box.getAccessibleText()));
         box.setAlignment(Pos.CENTER_LEFT);
         box.getStyleClass().addAll("kpi", accent);
         box.setPrefWidth(150);

@@ -210,6 +210,36 @@ class OfflineWorkflowTest {
         assertEquals(1, desk.history(other).size());
     }
 
+    @Test void reopeningPreservesResolutionHistoryAcrossRestartAndClearsCompletionTimes() throws Exception {
+        long tech = add("tech", Role.TECHNICIAN);
+        long id = desk.create("Printer", "Paper jam", "Hardware", Priority.HIGH);
+        desk.assign(row(id), tech);
+        desk.transition(row(id), Status.IN_PROGRESS, "");
+        desk.transition(row(id), Status.RESOLVED, "Replaced feeder");
+        var resolution = row(id).resolved();
+        desk.transition(row(id), Status.CLOSED, "");
+        assertEquals(resolution, row(id).resolved());
+        assertThrows(InvalidTicketStateException.class, () -> desk.assign(row(id), tech));
+        desk.transition(row(id), Status.OPEN, "Jam returned");
+        assertFalse(DatabaseInitializer.initialize());
+        var restarted = new AuthService();
+        restarted.login("owner", password);
+        var service = new TicketService(restarted);
+        var reopened = service.list().get(0);
+        assertEquals(Status.ASSIGNED, reopened.status());
+        assertEquals(tech, reopened.assigneeId());
+        assertNull(reopened.resolved());
+        assertNull(service.dashboard().summary().meanResolutionHours());
+        var history = service.history(id);
+        assertTrue(history.stream().anyMatch(line -> line.contains("Replaced feeder")));
+        assertTrue(history.get(history.size() - 1).contains("Jam returned"));
+        try (var connection = DatabaseConnection.getConnection(); var sql = connection.createStatement();
+             var data = sql.executeQuery("SELECT closed_at FROM tickets WHERE id=" + id)) {
+            assertTrue(data.next());
+            assertNull(data.getObject(1));
+        }
+    }
+
     @Test void authenticationAndAccess() throws Exception {
         assertThrows(IllegalArgumentException.class, () -> auth.bootstrap("again", "Owner", "again@example.org", password));
         long id = add("student", Role.USER);

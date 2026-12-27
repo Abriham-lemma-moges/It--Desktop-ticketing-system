@@ -567,7 +567,7 @@ public final class WorkspaceController {
                 tickets.edit(ticket, subject, body, group, urgency);
                 return ticket.id();
             }, id -> {
-                refreshDetail(id);
+                refreshDetail(id, "Ticket saved.");
             });
         });
         VBox form = panel();
@@ -578,17 +578,26 @@ public final class WorkspaceController {
     }
 
     private void detail(SupportTicket ticket) {
+        detail(ticket, "");
+    }
+
+    private void detail(SupportTicket ticket, String confirmation) {
         work(() -> tickets.history(ticket.id()), history -> {
             VBox content = page("#" + ticket.id() + " · " + ticket.title());
+            Label heading = (Label) content.getChildren().get(0);
+            heading.setWrapText(true);
+            heading.setMinHeight(Region.USE_PREF_SIZE);
+            feedback.setText(confirmation);
             Label summary = DashboardView.text(ticket.description(), "ticket-description");
             Label status = label(ticket.status().toString(), "badge");
             status.getStyleClass().add("status-" + ticket.status().name().toLowerCase(Locale.ROOT));
             Label urgency = label(ticket.priority().toString(), "badge");
             urgency.getStyleClass().add("priority-" + ticket.priority().name().toLowerCase(Locale.ROOT));
-            FlowPane metadata = new FlowPane(9, 6, status, urgency, label(ticket.category(), "muted"));
+            FlowPane metadata = new FlowPane(9, 6, status, urgency, DashboardView.text(ticket.category(), "muted"));
             VBox overview = DashboardView.panel("Ticket details");
             overview.getChildren().addAll(metadata,
-                    new Label("Technician: " + Objects.toString(ticket.technician(), "Unassigned")),
+                    DashboardView.text("Requester: " + ticket.requester(), "ticket-description"),
+                    DashboardView.text("Technician: " + Objects.toString(ticket.technician(), "Unassigned"), "ticket-description"),
                     DashboardView.text("Created " + DATE.format(ticket.created()) + " · Updated " + DATE.format(ticket.updated()), "muted"),
                     summary);
             FlowPane actions = new FlowPane(8, 8);
@@ -601,7 +610,7 @@ public final class WorkspaceController {
                         button(ticket.assigneeId() == null ? "Assign least busy technician" : "Reassign to least busy alternative", () -> work(() -> {
                             tickets.autoAssign(ticket);
                             return null;
-                        }, ignored -> refreshDetail(ticket.id()))));
+                        }, ignored -> refreshDetail(ticket.id(), "Technician assigned."))));
             }
             for (Status target : Status.values()) {
                 if (domain.permits(user, target)) {
@@ -623,15 +632,16 @@ public final class WorkspaceController {
                 comment.setWrapText(true);
                 timeline.getChildren().addAll(field("Comment", comment), button("Add comment", () -> {
                     String value = comment.getText();
-                    work(() -> { tickets.comment(ticket, value); return null; }, ignored -> refreshDetail(ticket.id()));
+                    work(() -> { tickets.comment(ticket, value); return null; },
+                            ignored -> refreshDetail(ticket.id(), "Comment added."));
                 }));
             }
         });
     }
 
-    private void refreshDetail(long id) {
+    private void refreshDetail(long id, String confirmation) {
         work(tickets::list, rows -> rows.stream().filter(ticket -> ticket.id() == id)
-                .findFirst().ifPresentOrElse(this::detail, this::queue));
+                .findFirst().ifPresentOrElse(ticket -> detail(ticket, confirmation), this::queue));
     }
 
     private void transition(SupportTicket ticket, Status target) {
@@ -639,7 +649,7 @@ public final class WorkspaceController {
                 ? input("Resolve ticket", "Resolution note")
                 : target == Status.OPEN ? input("Reopen ticket", "Reason for reopening") : Optional.of("");
         note.ifPresent(value -> work(() -> { tickets.transition(ticket, target, value); return null; },
-                ignored -> refreshDetail(ticket.id())));
+                ignored -> refreshDetail(ticket.id(), "Ticket status updated.")));
     }
 
     private void assign(SupportTicket ticket) {
@@ -658,7 +668,7 @@ public final class WorkspaceController {
             dialog.showAndWait().ifPresent(choice -> work(() -> {
                 tickets.assign(ticket, choices.get(choice).id());
                 return null;
-            }, ignored -> refreshDetail(ticket.id())));
+            }, ignored -> refreshDetail(ticket.id(), "Technician assigned.")));
         });
     }
 

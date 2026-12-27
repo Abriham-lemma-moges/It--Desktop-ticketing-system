@@ -189,8 +189,10 @@ class JavaFxSmokeTest {
                     fx(() -> {
                         assertFalse(button("Assign technician").isDisabled());
                         capture("ticket-detail");
+                        button("Add comment").fire();
                         return null;
                     });
+                    verifyDetailFeedback();
                 }
             }
             for (String role : new String[]{"technician", "customer"}) {
@@ -222,6 +224,8 @@ class JavaFxSmokeTest {
                 ready();
                 fx(() -> {
                     capture(role + "-ticket-detail");
+                    assertTrue(root.lookupAll(".button").stream().noneMatch(node ->
+                            node instanceof Button button && button.getText().equals("Assign technician")));
                     if (role.equals("technician")) {
                         assertTrue(root.lookupAll(".button").stream().anyMatch(node ->
                                 node instanceof Button button && button.getText().startsWith("Move to ")));
@@ -245,6 +249,34 @@ class JavaFxSmokeTest {
         return task.get(20, TimeUnit.SECONDS);
     }
 
+    private void verifyDetailFeedback() throws Exception {
+        ready();
+        fx(() -> {
+            assertFalse(((Label) root.lookup(".feedback")).getText().isBlank());
+            ((TextArea) root.lookup(".text-area")).setText("Confirmed the reported issue.");
+            button("Add comment").fire();
+            return null;
+        });
+        ready();
+        fx(() -> {
+            assertEquals("Comment added.", ((Label) root.lookup(".feedback")).getText());
+            assertTrue(root.lookupAll(".history-entry").stream()
+                    .anyMatch(node -> ((Label) node).getText().contains("Confirmed the reported issue.")));
+            capture("comment-confirmation");
+            return null;
+        });
+        resize(760, 540);
+        fx(() -> {
+            ScrollPane scroll = (ScrollPane) root.getCenter();
+            assertTrue(scroll.getContent().getLayoutBounds().getWidth() <= scroll.getViewportBounds().getWidth() + 2);
+            assertTrue(((Label) root.lookup(".heading")).isWrapText());
+            assertTrue(root.lookupAll(".ticket-description").stream()
+                    .anyMatch(node -> ((Label) node).getText().startsWith("Requester: ")));
+            capture("compact-ticket-detail");
+            return null;
+        });
+        resize(1180, 760);
+    }
     private void verifyRefreshPreservesFilters() throws Exception {
         fx(() -> {
             fill("ticket-search", "network");

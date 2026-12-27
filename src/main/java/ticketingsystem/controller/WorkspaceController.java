@@ -54,6 +54,7 @@ public final class WorkspaceController {
     private Account actor;
     private final Label feedback = new Label();
     private Button activeRoute;
+    private final Map<String, Button> routes = new HashMap<>();
     private long lastReadActivity;
     private Button notificationButton;
     private boolean compact;
@@ -230,6 +231,7 @@ public final class WorkspaceController {
             case TECHNICIAN -> "Assigned Tickets";
             case USER -> "My Tickets";
         };
+        routes.clear();
         VBox sidebar = new VBox(5);
         sidebar.getStyleClass().add("sidebar");
         Label product = DashboardView.text(Main.APP_NAME, "sidebar-product");
@@ -241,7 +243,9 @@ public final class WorkspaceController {
         brand.getStyleClass().add("sidebar-brand");
         Label name = DashboardView.text(actor.fullName(), "identity-name");
         Label role = label(DashboardView.role(actor.role()), "identity-role");
-        VBox identity = new VBox(3, name, role, label("Local workspace", "muted"));
+        VBox profileInfo = new VBox(3, name, role);
+        HBox identity = new HBox(9, CoreVisuals.icon(CoreVisuals.Icon.USER), profileInfo);
+        identity.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         identity.getStyleClass().add("identity");
         sidebar.getChildren().addAll(brand, identity, route("Dashboard", this::dashboard));
         if (actor.role() != Role.TECHNICIAN) sidebar.getChildren().add(route("Create Ticket", () -> editor(null)));
@@ -266,10 +270,12 @@ public final class WorkspaceController {
 
         TextField search = new TextField();
         search.setPromptText("Search tickets by title, requester, or ID");
+        search.setId("global-search");
         search.setAccessibleText("Global ticket search");
         search.setOnAction(event -> queue(search.getText(), false));
         HBox.setHgrow(search, javafx.scene.layout.Priority.ALWAYS);
         notificationButton = button("Notifications", () -> activity(true));
+        notificationButton.setId("notifications");
         notificationButton.setAccessibleText("Ticket notifications");
         Button help = button("?", this::help);
         help.setAccessibleText("Help");
@@ -293,32 +299,23 @@ public final class WorkspaceController {
     }
 
     private Button route(String title, Runnable action) {
-        Button button = new Button(title, label(switch (title) {
-            case "Dashboard" -> "⌂";
-            case "Create Ticket" -> "⊕";
-            case "My Tickets" -> "▱";
-            case "Assigned Tickets" -> "◇";
-            case "All Tickets" -> "▤";
-            case "Users & Roles" -> "♙";
-            case "Categories" -> "◈";
-            case "Reports" -> "▥";
-            case "Analytics" -> "↗";
-            case "Knowledge Base" -> "▧";
-            case "Audit Log" -> "◷";
-            default -> "⚙";
-        }, "nav-icon"));
+        Button button = new Button(title, CoreVisuals.icon(switch (title) {
+            case "Dashboard" -> CoreVisuals.Icon.HOME;
+            case "Create Ticket" -> CoreVisuals.Icon.ADD;
+            case "Assigned Tickets" -> CoreVisuals.Icon.ASSIGN;
+            case "My Tickets", "All Tickets" -> CoreVisuals.Icon.TICKET;
+            case "Users & Roles" -> CoreVisuals.Icon.USER;
+            case "Categories" -> CoreVisuals.Icon.ARCHIVE;
+            case "Reports" -> CoreVisuals.Icon.REPORT;
+            case "Analytics" -> CoreVisuals.Icon.TRACK;
+            case "Knowledge Base" -> CoreVisuals.Icon.BOOK;
+            case "Audit Log" -> CoreVisuals.Icon.CLOCK;
+            default -> CoreVisuals.Icon.SETTINGS;
+        }));
+        routes.put(title, button);
         button.getStyleClass().add("nav");
         button.setMaxWidth(Double.MAX_VALUE);
-        button.setOnAction(event -> {
-            if (activeRoute != null) activeRoute.getStyleClass().remove("active");
-            activeRoute = button;
-            button.getStyleClass().add("active");
-            action.run();
-        });
-        if (title.equals("Dashboard")) {
-            activeRoute = button;
-            button.getStyleClass().add("active");
-        }
+        button.setOnAction(event -> action.run());
         return button;
     }
 
@@ -332,10 +329,11 @@ public final class WorkspaceController {
             refreshUnread(data.activity());
             TableView<SupportTicket> latest = ticketTable();
             latest.setItems(FXCollections.observableArrayList(data.rows().stream().limit(5).toList()));
-            latest.setPrefHeight(224);
+            latest.setPrefHeight(236);
             // The dashboard is a summary; the full queue retains all columns.
             latest.getColumns().get(2).setVisible(false);
-            double[] recentWidths = {60, 115, 0, 72, 67, 87, 97, 55};
+            latest.getColumns().get(6).visibleProperty().bind(latest.widthProperty().greaterThanOrEqualTo(710));
+            double[] recentWidths = {62, 145, 0, 79, 74, 96, 125, 58};
             for (int i = 0; i < recentWidths.length; i++) {
                 latest.getColumns().get(i).setMinWidth(recentWidths[i]);
             }
@@ -484,10 +482,10 @@ public final class WorkspaceController {
     }
 
     private void queue(String initialSearch, boolean own) {
-        queue(initialSearch, own, null, null);
+        queue(initialSearch, own, null, null, false);
     }
 
-    private void queue(String initialSearch, boolean own, Status initialStatus, Priority initialPriority) {
+    private void queue(String initialSearch, boolean own, Status initialStatus, Priority initialPriority, boolean overdueOnly) {
         work(tickets::list, rows -> {
             VBox content = page(own ? "My Tickets" : queueName);
             TextField search = new TextField();
@@ -502,15 +500,19 @@ public final class WorkspaceController {
             priority.setId("priority-filter");
             priority.setValue(initialPriority);
             priority.setPromptText("All priorities");
+            CheckBox overdue = new CheckBox("Overdue only");
+            overdue.setSelected(overdueOnly);
             FilteredList<SupportTicket> filtered = new FilteredList<>(FXCollections.observableArrayList(rows.stream()
                     .filter(ticket -> !own || ticket.requesterId() == actor.id()).toList()));
             Runnable filter = () -> filtered.setPredicate(ticket -> (status.getValue() == null || ticket.status() == status.getValue())
+                    && (!overdue.isSelected() || SlaPolicy.isOverdue(ticket, java.time.Instant.now()))
                     && (priority.getValue() == null || ticket.priority() == priority.getValue())
                     && ("HD-" + ticket.id() + " " + ticket.title() + " " + ticket.category() + " " + ticket.requester()).toLowerCase(Locale.ROOT)
                             .contains(search.getText().strip().toLowerCase(Locale.ROOT)));
             search.textProperty().addListener((obs, before, after) -> filter.run());
             status.setOnAction(event -> filter.run());
             priority.setOnAction(event -> filter.run());
+            overdue.setOnAction(event -> filter.run());
             filter.run();
             TableView<SupportTicket> table = ticketTable();
             SortedList<SupportTicket> sorted = new SortedList<>(filtered);
@@ -524,8 +526,10 @@ public final class WorkspaceController {
                 search.clear();
                 status.setValue(null);
                 priority.setValue(null);
+                overdue.setSelected(false);
             }), button("Refresh", () ->
-                    queue(search.getText(), own, status.getValue(), priority.getValue())));
+                    queue(search.getText(), own, status.getValue(), priority.getValue(), overdue.isSelected())));
+            if (actor.role() != Role.USER) toolbar.getChildren().add(3, overdue);
             if (actor.role() == Role.ADMIN) {
                 Button export = button("Export filtered CSV", () -> {
                     List<Long> ids = table.getItems().stream().map(SupportTicket::id).toList();
@@ -543,14 +547,14 @@ public final class WorkspaceController {
         table.setPlaceholder(new Label("No matching tickets."));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setMinWidth(0);
+
         TableColumn<SupportTicket, Number> id = new TableColumn<>("Ticket ID");
         id.setCellValueFactory(cell -> new javafx.beans.property.ReadOnlyLongWrapper(cell.getValue().id()));
         id.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(Number value, boolean empty) {
                 super.updateItem(value, empty);
                 SupportTicket row = getTableRow() == null ? null : getTableRow().getItem();
-                boolean overdue = !empty && row != null && row.resolved() == null
-                        && SlaPolicy.classify(row, java.time.Instant.now()) == SlaPolicy.Band.BREACHED;
+                boolean overdue = !empty && row != null && SlaPolicy.isOverdue(row, java.time.Instant.now());
                 setText(empty || value == null ? null : (overdue ? "⚠ " : "") + "HD-" + value);
                 setTooltip(overdue ? new Tooltip("Overdue · resolution target exceeded") : null);
                 setStyle(overdue ? "-fx-text-fill: #ff9b86;" : "");
@@ -589,6 +593,11 @@ public final class WorkspaceController {
         for (int i = 0; i < minimumWidths.length; i++) {
             table.getColumns().get(i).setMinWidth(minimumWidths[i]);
         }
+        table.widthProperty().addListener((obs, old, width) -> {
+            double required = table.getVisibleLeafColumns().stream().mapToDouble(TableColumn::getMinWidth).sum();
+            table.setColumnResizePolicy(width.doubleValue() < required + 16
+                    ? TableView.UNCONSTRAINED_RESIZE_POLICY : TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        });
         if (compact) table.setFixedCellSize(30);
         return table;
     }
@@ -623,6 +632,9 @@ public final class WorkspaceController {
         category.setValue(ticket == null ? null : ticket.category());
         ComboBox<Priority> priority = choice(Priority.values());
         priority.setValue(ticket == null ? Priority.MEDIUM : ticket.priority());
+        title.setId("ticket-title");
+        description.setId("ticket-description");
+        category.setId("ticket-category");
         Button save = primary("Save ticket");
         save.setOnAction(event -> {
             String subject = title.getText(), body = description.getText(), group = category.getValue();
@@ -640,6 +652,19 @@ public final class WorkspaceController {
         form.getChildren().addAll(field("Title", title), field("Description", description),
                 field("Category", category), field("Priority", priority), save);
         content.getChildren().add(form);
+    }
+
+    private static String slaSummary(SupportTicket ticket) {
+        var now = java.time.Instant.now();
+        var deadline = SlaPolicy.deadline(ticket);
+        var band = SlaPolicy.classify(ticket, now);
+        String target = "SLA deadline " + DATE.format(deadline);
+        if (ticket.resolved() != null)
+            return target + (band == SlaPolicy.Band.BREACHED ? " · Resolved late" : " · Resolved on time");
+        long minutes = java.time.Duration.between(now, deadline).abs().toMinutes();
+        String duration = minutes / 60 + "h " + minutes % 60 + "m";
+        return target + (band == SlaPolicy.Band.BREACHED ? " · Overdue by " + duration
+                : " · " + duration + " remaining" + (band == SlaPolicy.Band.AT_RISK ? " · At risk" : ""));
     }
 
     private void detail(SupportTicket ticket) {
@@ -662,6 +687,7 @@ public final class WorkspaceController {
             VBox overview = DashboardView.panel("Ticket details");
             overview.getChildren().addAll(metadata,
                     DashboardView.text("Requester: " + ticket.requester(), "ticket-description"),
+                    DashboardView.text(slaSummary(ticket), "muted"),
                     DashboardView.text("Technician: " + Objects.toString(ticket.technician(), "Unassigned"), "ticket-description"),
                     DashboardView.text("Created " + DATE.format(ticket.created()) + " · Updated " + DATE.format(ticket.updated()), "muted"),
                     summary);
@@ -845,6 +871,12 @@ public final class WorkspaceController {
     }
 
     private VBox page(String title) {
+        String route = title == null ? "Dashboard" : title.equals("New ticket") ? "Create Ticket"
+                : title.equals("Accounts") ? "Users & Roles" : title;
+        Button selected = routes.get(route);
+        if (activeRoute != null) activeRoute.getStyleClass().remove("active");
+        activeRoute = selected;
+        if (selected != null) selected.getStyleClass().add("active");
         VBox content = new VBox(14);
         if (title != null) content.getChildren().add(label(title, "heading"));
         content.getStyleClass().add("page");

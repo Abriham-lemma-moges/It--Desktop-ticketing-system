@@ -632,3 +632,94 @@
     -fx-padding: 7 3;
 }
 .core-step.resolve { -fx-border-color: transparent; }
+
+/* Dashboard and navigation surfaces */
+.operations-core {
+    -fx-background-color: linear-gradient(to bottom, #0c2542, #112b48 72%, #0d2038);
+    -fx-background-radius: 12;
+    -fx-border-color: linear-gradient(to right, #348eb3, #436b92 65%, #8265b9);
+    -fx-border-radius: 12;
+    -fx-padding: 0 0 8 0;
+}
+.operations-core .core-hero {
+    -fx-background-radius: 11 11 0 0;
+    -fx-border-width: 0;
+    -fx-background-position: center 61%;
+}
+.operations-core .core-hero-shade {
+    -fx-background-radius: 11 11 0 0;
+    -fx-background-color: linear-gradient(to right, #081f3af5, #0b2648e6 28%, #0a254780 47%, transparent 70%);
+}
+.operations-core .core-hero-shade-compact {
+    -fx-background-color: linear-gradient(to right, #0b2039fa, #102b48dc);
+}
+.operations-core .metrics { -fx-background-color: transparent; }
+.operations-core .kpi {
+    -fx-background-color: linear-gradient(to bottom right, #163a58, #0e2540 80%);
+    -fx-border-color: #4486a9;
+    -fx-padding: 8;
+}
+.operations-core .kpi.gold { -fx-border-color: #45c6ea; }
+.operations-core .kpi.violet { -fx-border-color: #8c72ce; }
+.operations-core .kpi.green { -fx-border-color: #42a59b; }
+.operations-core .kpi.silver { -fx-border-color: #627da0; }
+.operations-core .metric-label { -fx-font-size: 13px; -fx-text-fill: #d6eafa; }
+.operations-core .number { -fx-font-size: 27px; }
+.sidebar .sidebar-brand {
+    -fx-background-color: linear-gradient(to right, #163a5e, #102642);
+    -fx-border-color: transparent transparent #4db2d8 transparent;
+    -fx-padding: 12 8 14 7;
+    -fx-shape: "M 0 0 L 100 0 L 100 78 L 90 100 L 0 100 Z";
+}
+.sidebar .brand-caption { -fx-font-size: 12px; -fx-text-fill: #c6e1f5; }
+.sidebar .identity {
+    -fx-background-color: linear-gradient(to right, #153a57, #112843);
+    -fx-border-color: #347497;
+    -fx-padding: 12 9;
+}
+.sidebar .identity-role { -fx-text-fill: #8be5fc; }
+.sidebar .nav { -fx-font-size: 14px; -fx-padding: 6 9; -fx-graphic-text-gap: 10; }
+.sidebar .nav .core-glyph { -fx-stroke: #a5c8e7; }
+.sidebar .nav.active .core-glyph { -fx-stroke: #6bf1ff; }
+.sidebar .nav.active {
+    -fx-background-color: linear-gradient(to right, #15567c, #1c3e67 77%, #253768);
+    -fx-border-color: #4abfea;
+    -fx-border-width: 1 1 1 3;
+}
+.sidebar .nav:focused { -fx-border-color: #c4f4ff; }
+.sidebar .nav:hover { -fx-background-color: #244766; }
+.dashboard-panel {
+    -fx-background-color: linear-gradient(to bottom right, #193758, #102641 75%);
+    -fx-border-color: linear-gradient(to bottom right, #4386a9, #305378);
+    -fx-padding: 14;
+}
+.dashboard-panel .subheading { -fx-font-size: 17px; }
+.dashboard-panel .muted { -fx-font-size: 13px; -fx-text-fill: #c3d8eb; }
+.dashboard-panel .combo-box { -fx-font-size: 12px; -fx-padding: 4 7; }
+.dashboard-panel .axis { -fx-tick-label-font-size: 11px; -fx-tick-label-fill: #c5daef; }
+.dashboard-panel .chart-series-area-fill { -fx-fill: linear-gradient(to bottom, #3cd7f875, #6d66c838); }
+.dashboard-panel .chart-series-area-line { -fx-stroke: #73e5ff; -fx-stroke-width: 2.4; }
+.dashboard-panel .donut-center { -fx-background-color: #16314d; }
+.dashboard-panel .table-view { -fx-font-size: 13px; }
+.dashboard-panel .table-cell .badge { -fx-font-size: 12px; -fx-padding: 2 5; }
+.dashboard-panel .table-cell .button { -fx-padding: 4 7; -fx-border-color: #4d8bad; }
+.dashboard-panel .table-row-cell:filled:hover { -fx-background-color: #224b6c; }
+.dashboard-panel .activity-entry {
+    -fx-padding: 5 2 6 10;
+    -fx-border-color: transparent transparent transparent #4786a6;
+    -fx-border-width: 0 0 0 2;
+}
+.dashboard-panel .activity-item {
+    -fx-padding: 5 6;
+    -fx-background-color: #173953;
+    -fx-border-color: #3b6d8d;
+    -fx-font-size: 13px;
+}
+.dashboard-panel .activity-item:hover { -fx-background-color: #235677; }
+.dashboard-panel .activity-item:focused { -fx-border-color: #a5edff; }
+.sidebar .sidebar-brand .brand-caption { -fx-font-size: 11px; -fx-wrap-text: true; }
+.sidebar .sidebar-brand .brand { -fx-font-size: 17px; }
+.sidebar .sidebar-brand { -fx-padding: 12 3 14 4; }
+.operations-core .core-hero .hero-description { -fx-font-size: 14px; }
+.operations-core .core-hero .button { -fx-font-size: 14px; -fx-padding: 8 13; }
+.dashboard-panel .table-cell { -fx-padding: 5 5; }

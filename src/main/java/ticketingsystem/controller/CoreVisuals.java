@@ -18,7 +18,7 @@ import javafx.scene.shape.StrokeLineJoin;
 /** Small, non-interactive JavaFX vector graphics shared by the core views. */
 final class CoreVisuals {
     enum Icon {
-        USER, PROFILE, MAIL, LOCK, TICKET, REQUEST, ASSIGN, TRACK, RESOLVE, ARCHIVE
+        USER, PROFILE, MAIL, LOCK, TICKET, REQUEST, ASSIGN, TRACK, RESOLVE, ARCHIVE, HOME, ADD, REPORT, BOOK, CLOCK, SETTINGS
     }
 
     private CoreVisuals() {}
@@ -43,6 +43,12 @@ final class CoreVisuals {
     static StackPane icon(Icon type) {
         SVGPath glyph = new SVGPath();
         glyph.setContent(switch (type) {
+            case HOME -> "M 2 11 L 12 3 L 22 11 M 5 9 V 21 H 19 V 9 M 10 21 V 14 H 14 V 21";
+            case ADD -> "M 12 2 A 10 10 0 1 1 12 22 A 10 10 0 1 1 12 2 M 7 12 H 17 M 12 7 V 17";
+            case REPORT -> "M 3 3 V 21 H 22 M 7 17 V 12 M 12 17 V 7 M 17 17 V 10 M 21 17 V 4";
+            case BOOK -> "M 12 6 Q 8 3 2 5 V 19 Q 8 17 12 20 Q 16 17 22 19 V 5 Q 16 3 12 6 V 20";
+            case CLOCK -> "M 12 2 A 10 10 0 1 1 12 22 A 10 10 0 1 1 12 2 M 12 6 V 12 L 17 15";
+            case SETTINGS -> "M 3 6 H 8 M 12 6 H 21 M 3 12 H 14 M 18 12 H 21 M 3 18 H 6 M 10 18 H 21 M 10 4 A 2 2 0 1 1 10 8 A 2 2 0 1 1 10 4 M 16 10 A 2 2 0 1 1 16 14 A 2 2 0 1 1 16 10 M 8 16 A 2 2 0 1 1 8 20 A 2 2 0 1 1 8 16";
             case USER -> "M 12 3 A 4 4 0 1 1 12 11 A 4 4 0 1 1 12 3 M 4 21 V 19 C 4 15 8 13 12 13 S 20 15 20 19 V 21 Z";
             case PROFILE -> "M 3 5 H 21 V 19 H 3 Z M 7 9 A 2 2 0 1 1 7 13 A 2 2 0 1 1 7 9 M 5 16 H 10 M 13 9 H 18 M 13 13 H 18";
             case MAIL -> "M 3 5 H 21 V 19 H 3 Z M 3 6 L 12 13 L 21 6 M 3 19 L 9 12 M 21 19 L 15 12";
@@ -67,6 +73,43 @@ final class CoreVisuals {
         box.setMaxSize(28, 28);
         box.setMouseTransparent(true);
         return box;
+    }
+
+    /** A single static layer connects the core to the ticket counters on resize. */
+    static javafx.scene.layout.Region routes() {
+        var canvas = new javafx.scene.canvas.Canvas();
+        var routes = new javafx.scene.layout.Region() {
+            {
+                getChildren().add(canvas);
+                setMinSize(0, 0);
+                setMouseTransparent(true);
+            }
+
+            @Override protected void layoutChildren() {
+                double width = getWidth(), height = getHeight();
+                if (width == canvas.getWidth() && height == canvas.getHeight()) return;
+                canvas.setWidth(width);
+                canvas.setHeight(height);
+                var g = canvas.getGraphicsContext2D();
+                g.clearRect(0, 0, width, height);
+                if (width < 650) return;
+                double hub = width * .68;
+                int columns = width >= 900 ? 6 : 3;
+                for (int i = 0; i < columns; i++) {
+                    double terminal = (i + .5) * width / columns;
+                    double joint = terminal + (hub - terminal) * .13;
+                    double level = 9 + (i % 2) * 6;
+                    g.setStroke(Color.web(i == 3 ? "#ae91ff" : "#5ddcf6", .65));
+                    g.strokePolyline(new double[]{hub, hub, joint, terminal, terminal},
+                            new double[]{0, level, level, level + 6, height}, 5);
+                    g.setFill(Color.web(i == 3 ? "#b594ff" : "#7eeafe"));
+                    g.fillOval(terminal - 2.5, height - 5, 5, 5);
+                }
+            }
+        };
+        routes.setPrefHeight(26);
+        routes.setMaxHeight(26);
+        return routes;
     }
 
     static HBox workflow() {

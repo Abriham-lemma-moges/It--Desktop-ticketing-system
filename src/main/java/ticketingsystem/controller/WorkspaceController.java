@@ -145,7 +145,12 @@ public final class WorkspaceController {
         VBox card = new VBox(10);
         card.getStyleClass().add("auth-panel");
         HBox compactBrand = new HBox(10, DashboardView.diamond(), label("NEXUS APEX", "auth-compact-brand"));
-        compactBrand.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        compactBrand.setAlignment(javafx.geometry.Pos.CENTER);
+        Label product = DashboardView.text(Main.APP_NAME, "auth-product");
+        product.setMaxWidth(Double.MAX_VALUE);
+        product.setAlignment(javafx.geometry.Pos.CENTER);
+        product.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+        product.setMinHeight(Region.USE_PREF_SIZE);
         Label heading = DashboardView.text(setup ? "Set up your administrator"
                 : registration ? "Create your account" : "Welcome back", "auth-heading");
         Label instruction = DashboardView.text(setup ? "Create the first administrator account."
@@ -153,7 +158,7 @@ public final class WorkspaceController {
                 : "Sign in to your IT help desk workspace.", "auth-instruction");
         VBox formTitle = new VBox(5, heading, instruction);
         formTitle.getStyleClass().add("auth-form-title");
-        card.getChildren().addAll(compactBrand, formTitle, authField(CoreVisuals.Icon.USER, field("Username", username)));
+        card.getChildren().addAll(compactBrand, product, formTitle, authField(CoreVisuals.Icon.USER, field("Username", username)));
         if (registration) card.getChildren().addAll(authField(CoreVisuals.Icon.PROFILE, field("Full name", name)),
                 authField(CoreVisuals.Icon.MAIL, field("Email", email)));
         card.getChildren().add(authField(CoreVisuals.Icon.LOCK,
@@ -171,46 +176,14 @@ public final class WorkspaceController {
         card.setMaxWidth(438);
         card.setMaxHeight(Region.USE_PREF_SIZE);
 
-        HBox brand = new HBox(13, CoreVisuals.mark(), label("NEXUS APEX", "auth-wordmark"));
-        brand.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        VBox brandPlate = new VBox(6, brand, DashboardView.text("IT Help Desk Ticketing System", "auth-product"),
-                DashboardView.text("Network  ·  Support  ·  Service  ·  Resolution", "auth-workflow"));
-        brandPlate.getStyleClass().add("core-brand-plate");
-        brandPlate.setMaxWidth(560);
-        Region space = new Region();
-        VBox.setVgrow(space, javafx.scene.layout.Priority.ALWAYS);
-        VBox pathway = new VBox(7, DashboardView.text("Network Intelligence Core", "core-caption"),
-                CoreVisuals.workflow());
-        pathway.setMaxWidth(560);
-        pathway.getStyleClass().add("core-pathway");
-        VBox identity = new VBox(14, brandPlate, space, pathway);
-        identity.setAlignment(javafx.geometry.Pos.TOP_LEFT);
-        identity.setMinWidth(0);
-        identity.setPrefWidth(560);
-        identity.setMaxHeight(Double.MAX_VALUE);
-        HBox.setHgrow(identity, javafx.scene.layout.Priority.ALWAYS);
-        HBox layout = new HBox(44, identity, card);
-        layout.setAlignment(javafx.geometry.Pos.CENTER);
-        layout.setMinWidth(0);
-        layout.setMaxWidth(1250);
-        layout.setMaxHeight(Double.MAX_VALUE);
+        StackPane layout = new StackPane(card);
         layout.getStyleClass().add("auth-layout");
-
-        Region scrim = new AuthGeometry();
-        scrim.setMouseTransparent(true);
-
-        StackPane wrap = new StackPane(scrim, layout);
+        layout.setMinWidth(0);
+        layout.setMinHeight(Region.USE_PREF_SIZE);
+        StackPane wrap = new StackPane(new AuthGeometry(), layout);
         wrap.getStyleClass().add("auth-backdrop");
         wrap.setMinWidth(0);
-        var wide = wrap.widthProperty().greaterThanOrEqualTo(880);
-        card.minWidthProperty().bind(javafx.beans.binding.Bindings.when(wide).then(400).otherwise(0));
-        pathway.visibleProperty().bind(wrap.widthProperty().greaterThanOrEqualTo(1040));
-        pathway.managedProperty().bind(pathway.visibleProperty());
-        identity.visibleProperty().bind(wide);
-        identity.managedProperty().bind(wide);
-        compactBrand.visibleProperty().bind(wide.not());
-        compactBrand.managedProperty().bind(wide.not());
-
+        wrap.setMinHeight(Region.USE_PREF_SIZE);
         ScrollPane scroll = new ScrollPane(wrap);
         scroll.getStyleClass().add("auth-scroll");
         scroll.setFitToWidth(true);

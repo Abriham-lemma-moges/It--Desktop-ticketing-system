@@ -479,7 +479,15 @@
 .auth-backdrop {
     -fx-background-color: radial-gradient(center 50% 52%, radius 67%, #193e59 0%, #10243a 55%, #0a1527 100%);
 }
-.auth-layout { -fx-padding: 20 30; }
+.auth-layout { -fx-padding: 18 24; }
+.auth-panel .auth-product {
+    -fx-font-size: 23px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #f2f9ff;
+}
+.auth-panel .auth-compact-brand { -fx-font-size: 16px; }
+.auth-panel .auth-form-title { -fx-alignment: center; }
+.auth-panel .auth-heading { -fx-text-alignment: center; }
 .core-brand-plate {
     -fx-background-color: linear-gradient(to bottom right, #0b233cbf, #102a4beb);
     -fx-border-color: linear-gradient(to right, #387bc0, #43d5f6 64%, #527ca9);

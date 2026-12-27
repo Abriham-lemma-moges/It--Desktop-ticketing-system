@@ -29,9 +29,9 @@ $identity = @('--name','ITHelpDesk','--vendor','Group 4','--win-per-user-install
               '--win-menu','--win-shortcut','--win-upgrade-uuid',$upgradeId)
 
 # MSI compares three numeric fields (255.255.65535 maximum).
-# NEXUS APEX local release 1.4.0; hosted builds must upgrade it.
+# NEXUS APEX local release 1.5.0; hosted builds must upgrade it.
 # Reserve 100 attempts per run and roll over every 600 runs.
-$baseMinor = 4
+$baseMinor = 5
 if ($env:GITHUB_ACTIONS -eq 'true') {
     $run = [long]$env:GITHUB_RUN_NUMBER
     $attempt = [int]$env:GITHUB_RUN_ATTEMPT
@@ -50,8 +50,8 @@ if ($version -notmatch '^(0|[1-9][0-9]{0,2})[.](0|[1-9][0-9]{0,2})[.](0|[1-9][0-
     throw "Invalid Windows upgrade version: $version"
 }
 Write-Host "Packaging JAR $jarVersion as Windows release $version (UpgradeCode $upgradeId)"
-if (Test-Path "dist/ITHelpDesk-$version.exe") { throw 'Use a higher -InstallerVersion for a new local build.' }
-& mvn -B clean verify org.apache.maven.plugins:maven-dependency-plugin:3.8.1:copy-dependencies '-DincludeScope=runtime' '-DoutputDirectory=target/input'
+if ((Test-Path "dist/ITHelpDesk-$version.exe") -or (Test-Path "dist/ITHelpDesk-$version-portable.zip")) { throw 'Use a higher -InstallerVersion for a new local build.' }
+& mvn -B clean verify '-Dhelpdesk.nativeTest=true' org.apache.maven.plugins:maven-dependency-plugin:3.8.1:copy-dependencies '-DincludeScope=runtime' '-DoutputDirectory=target/input'
 if ($LASTEXITCODE -ne 0) { throw 'Maven verification failed.' }
 Copy-Item "target/$jar" target/input/
 foreach ($pattern in @('javafx-graphics-*-win.jar','javafx-controls-*-win.jar','javafx-fxml-*-win.jar','sqlite-jdbc-*.jar')) {
@@ -108,6 +108,18 @@ try {
 $resources = (New-Item -ItemType Directory -Path target/installer-resources -Force).FullName
 $helper = Join-Path $resources 'PreserveDatabase.exe'
 $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+$testSource = Resolve-InstallerSource 'PreserveDatabaseTest.cs'
+$fixture = (New-Item -ItemType Directory -Path target/migration-test).FullName
+$installed = (New-Item -ItemType Directory -Path (Join-Path $fixture 'ITHelpDesk')).FullName
+$portable = (New-Item -ItemType Directory -Path (Join-Path $fixture 'Portable')).FullName
+$testExe = Join-Path $installed 'ITHelpDesk.exe'
+& $csc /nologo /target:exe /main:PreserveDatabaseTest "/out:$testExe" $preserveSource $testSource
+if ($LASTEXITCODE -ne 0) { throw 'Cannot compile migration tests.' }
+Copy-Item -LiteralPath $testExe -Destination $portable
+& $testExe $fixture installed
+if ($LASTEXITCODE -ne 0) { throw 'Installed launcher guard failed.' }
+& (Join-Path $portable 'ITHelpDesk.exe') $fixture portable
+if ($LASTEXITCODE -ne 0) { throw 'Portable launcher and migration tests failed.' }
 & $csc /nologo /target:winexe "/out:$helper" "$preserveSource"
 if ($LASTEXITCODE -ne 0) { throw 'Cannot build the SQLite preservation helper.' }
 & "$env:JAVA_HOME/bin/jmod.exe" extract --dir target/jpackage-module "$env:JAVA_HOME/jmods/jdk.jpackage.jmod"
@@ -131,6 +143,12 @@ $migrationOptions = @('--resource-dir', $resources)
 if ($LASTEXITCODE -ne 0) { throw 'Installer creation failed.' }
 $exe = Get-Item "dist/ITHelpDesk-$version.exe"
 (Get-FileHash $exe.FullName -Algorithm SHA256).Hash | Set-Content "$($exe.FullName).sha256" -Encoding ascii
+
+$portableZip = Join-Path $PWD "dist/ITHelpDesk-$version-portable.zip"
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[IO.Compression.ZipFile]::CreateFromDirectory($image, $portableZip,
+    [IO.Compression.CompressionLevel]::Optimal, $true)
+(Get-FileHash $portableZip -Algorithm SHA256).Hash | Set-Content "$portableZip.sha256" -Encoding ascii
 
 if ($TestUpgrade) {
     if ($env:GITHUB_ACTIONS -ne 'true' -or $env:HELPDESK_RUNNER -ne 'github-hosted') {

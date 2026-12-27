@@ -44,5 +44,6 @@ jobs:
           name: ITHelpDesk-Windows-x64
           path: |
             dist/*.exe
+            dist/*-portable.zip
             dist/*.sha256
           if-no-files-found: error

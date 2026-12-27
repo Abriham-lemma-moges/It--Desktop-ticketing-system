@@ -20,6 +20,33 @@ public static class PreserveDatabase
                 throw new IOException("SQLite sidecar present. Close the application and recover the database before retrying.");
     }
 
+    // Portable copies can have the same process name. Only the installed
+    // launcher being replaced can lock the installation directory.
+    internal static void RequireClosedInstallation(string local)
+    {
+        string launcher = Path.GetFullPath(Path.Combine(local, "ITHelpDesk", "ITHelpDesk.exe"));
+        if (!File.Exists(launcher)) return;
+        foreach (Process process in Process.GetProcessesByName("ITHelpDesk"))
+        {
+            using (process)
+            {
+                try
+                {
+                    if (String.Equals(process.MainModule.FileName, launcher, StringComparison.OrdinalIgnoreCase))
+                        throw new IOException("Close the installed IT Help Desk application before upgrading. PID " + process.Id);
+                }
+                catch (InvalidOperationException)
+                {
+                    if (!process.HasExited) throw;
+                }
+                catch (System.ComponentModel.Win32Exception)
+                {
+                    if (!process.HasExited) throw;
+                }
+            }
+        }
+    }
+
     public static void CopyLegacy(string local)
     {
         if (String.IsNullOrWhiteSpace(local) || !Path.IsPathRooted(local))
@@ -63,13 +90,15 @@ public static class PreserveDatabase
         }
     }
 
-    public static int Main()
+    public static int Main(string[] args)
     {
         try
         {
-            if (Process.GetProcessesByName("ITHelpDesk").Length != 0)
-                throw new IOException("Close ITHelpDesk before upgrading.");
-            CopyLegacy(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+            if (args.Length != 1 || args[0] != "migrate")
+                throw new ArgumentException("Expected the migrate command.");
+            string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            RequireClosedInstallation(local);
+            CopyLegacy(local);
             return 0;
         }
         catch (Exception error)

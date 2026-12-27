@@ -171,11 +171,19 @@ class JavaFxSmokeTest {
                 return null;
             });
             resize(1180, 760);
-            for (String screen : new String[]{"Users & Roles","Categories","Reports","Analytics","Create Ticket","All Tickets","Sign out"}) {
+            for (String screen : new String[]{"Users & Roles","Categories","Reports","Analytics","Create Ticket","All Tickets","Settings","Sign out"}) {
                 fx(() -> { button(screen).fire(); return null; });
                 ready();
                 if (!screen.equals("Sign out")) {
                     fx(() -> { capture(screen.toLowerCase(java.util.Locale.ROOT).replace(" & ", "-").replace(" ", "-")); return null; });
+                }
+                if (screen.equals("Settings")) {
+                    fx(() -> {
+                        assertFalse(button("Back up database").isDisabled());
+                        assertFalse(button("Restore database").isDisabled());
+                        capture("database-recovery");
+                        return null;
+                    });
                 }
                 if (screen.equals("All Tickets")) {
                     verifyRefreshPreservesFilters();
@@ -232,6 +240,10 @@ class JavaFxSmokeTest {
                         assertTrue(root.lookupAll(".button").stream().anyMatch(node ->
                                 node instanceof Button button && button.getText().startsWith("Move to ")));
                     }
+                    button("Settings").fire();
+                    layout();
+                    assertTrue(root.lookupAll(".button").stream().noneMatch(node -> node instanceof Button b
+                            && (b.getText().equals("Back up database") || b.getText().equals("Restore database"))));
                     button("Sign out").fire();
                     return null;
                 });

@@ -25,6 +25,7 @@ import ticketingsystem.model.SupportTicket;
 import ticketingsystem.model.SupportTicket.Priority;
 import ticketingsystem.model.SupportTicket.Status;
 import ticketingsystem.service.AuthService;
+import ticketingsystem.service.DatabaseRecovery;
 import ticketingsystem.service.TicketService;
 
 import java.io.IOException;
@@ -419,7 +420,63 @@ public final class WorkspaceController {
         CheckBox density = new CheckBox("Compact ticket rows");
         density.setSelected(compact);
         density.setOnAction(event -> compact = density.isSelected());
-        page("Settings").getChildren().addAll(density, button("Edit profile", this::profile));
+        VBox content = page("Settings");
+        content.getChildren().addAll(density, button("Edit profile", this::profile));
+        if (actor.role() == Role.ADMIN) {
+            VBox recovery = DashboardView.panel("Database backup and recovery");
+            recovery.getChildren().addAll(
+                    DashboardView.text("Backups include accounts, credentials, tickets and history. Keep them private.", "muted"),
+                    new FlowPane(8, 8, button("Back up database", this::backupDatabase),
+                            button("Restore database", this::restoreDatabase)));
+            content.getChildren().add(recovery);
+        }
+    }
+
+    private FileChooser databaseChooser() {
+        FileChooser chooser = new FileChooser();
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("SQLite database", "*.db"));
+        return chooser;
+    }
+
+    private void backupDatabase() {
+        FileChooser chooser = databaseChooser();
+        chooser.setInitialFileName("helpdesk-" + java.time.LocalDate.now() + ".db");
+        var file = chooser.showSaveDialog(root.getScene().getWindow());
+        if (file == null) return;
+        work(() -> {
+            try {
+                new DatabaseRecovery(auth).backup(file.toPath());
+            } catch (IOException failure) {
+                throw new IllegalArgumentException("Backup failed. Choose a new file in a writable folder and check free space.", failure);
+            }
+            return null;
+        }, ignored -> feedback.setText("Verified backup saved to " + file.getAbsolutePath()));
+    }
+
+    private void restoreDatabase() {
+        var file = databaseChooser().showOpenDialog(root.getScene().getWindow());
+        if (file == null) return;
+        ButtonType restore = new ButtonType("Restore database", ButtonBar.ButtonData.OK_DONE);
+        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION,
+                "This replaces all accounts, credentials, tickets, categories and history. "
+                        + "A safety backup will be saved first. Sign in again with the restored credentials.",
+                ButtonType.CANCEL, restore);
+        confirmation.setTitle("Confirm database restoration");
+        confirmation.setHeaderText("Restore " + file.getName() + "?");
+        style(confirmation);
+        ((Button) confirmation.getDialogPane().lookupButton(restore)).setDefaultButton(false);
+        ((Button) confirmation.getDialogPane().lookupButton(ButtonType.CANCEL)).setDefaultButton(true);
+        if (confirmation.showAndWait().orElse(ButtonType.CANCEL) != restore) return;
+        work(() -> {
+            try {
+                return new DatabaseRecovery(auth).restore(file.toPath());
+            } catch (IOException failure) {
+                throw new IllegalArgumentException("Restore failed. Check the backup file and available space for a safety copy.", failure);
+            }
+        }, safety -> {
+            login(false);
+            feedback.setText("Database restored. Sign in again. Safety backup: " + safety);
+        });
     }
 
     private void queue() {

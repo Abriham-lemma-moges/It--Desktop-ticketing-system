@@ -38,6 +38,8 @@ class JavaFxSmokeTest {
                 new Main().start(stage);
                 assertTrue(stage.isShowing());
                 assertEquals(Main.APP_NAME, stage.getTitle());
+                assertEquals(7, stage.getIcons().size());
+                assertTrue(stage.getIcons().stream().noneMatch(image -> image.isError()));
                 assertTrue(stage.getScene().getStylesheets().get(0).endsWith("obsidian.css"));
                 root = (BorderPane) stage.getScene().getRoot();
                 return null;

@@ -143,6 +143,10 @@ final class DashboardView {
     private static void chartHeader(VBox panel, ComboBox<?> selector) {
         Label title = (Label) panel.getChildren().remove(0);
         title.setMaxWidth(Double.MAX_VALUE);
+        if ("Ticket Distribution".equals(title.getText())) {
+            title.textProperty().bind(javafx.beans.binding.Bindings.when(panel.widthProperty().lessThan(320))
+                    .then("Distribution").otherwise("Ticket Distribution"));
+        }
         HBox.setHgrow(title, javafx.scene.layout.Priority.ALWAYS);
         HBox header = new HBox(6, title, selector);
         header.setAlignment(Pos.CENTER_LEFT);

@@ -13,6 +13,7 @@ function Resolve-InstallerSource([string]$Name) {
     return $source.FullName
 }
 
+$iconSource = Resolve-InstallerSource 'nexus-apex.ico'
 $preserveSource = Resolve-InstallerSource 'PreserveDatabase.cs'
 if ($TestUpgrade) { $probeSource = Resolve-InstallerSource 'UpgradeProbe.java' }
 Set-Location -LiteralPath (Join-Path $PSScriptRoot '../..')
@@ -56,7 +57,7 @@ Copy-Item "target/$jar" target/input/
 foreach ($pattern in @('javafx-graphics-*-win.jar','javafx-controls-*-win.jar','javafx-fxml-*-win.jar','sqlite-jdbc-*.jar')) {
     if (!(Test-Path "target/input/$pattern")) { throw "Missing runtime dependency $pattern" }
 }
-& $package --type app-image --dest target/image --input target/input --name ITHelpDesk --app-version $version --main-jar $jar --main-class ticketingsystem.Launcher --vendor 'Group 4'
+& $package --type app-image --dest target/image --input target/input --name ITHelpDesk --app-version $version --main-jar $jar --main-class ticketingsystem.Launcher --vendor 'Group 4' --icon $iconSource --description 'IT Help Desk Ticketing System'
 if ($LASTEXITCODE -ne 0) { throw 'Application image creation failed.' }
 $image = (Resolve-Path 'target/image/ITHelpDesk').Path
 if (!(Test-Path "$image/runtime/bin/server/jvm.dll")) { throw 'Bundled JVM missing.' }
@@ -126,7 +127,7 @@ $hook = @"
 $template.Replace('<InstallExecuteSequence>', $hook) |
     Set-Content (Join-Path $resources 'main.wxs') -Encoding utf8
 $migrationOptions = @('--resource-dir', $resources)
-& $package --type exe --dest dist --app-image $image --app-version $version @identity @migrationOptions
+& $package --type exe --dest dist --app-image $image --app-version $version @identity @migrationOptions --icon $iconSource
 if ($LASTEXITCODE -ne 0) { throw 'Installer creation failed.' }
 $exe = Get-Item "dist/ITHelpDesk-$version.exe"
 (Get-FileHash $exe.FullName -Algorithm SHA256).Hash | Set-Content "$($exe.FullName).sha256" -Encoding ascii
@@ -302,7 +303,7 @@ public sealed class HelpDeskMsi {
         }
     }
     # Reconstruct the old installer identity using the current payload.
-    & $package --type app-image --dest target/baseline --input target/input --name ITHelpDesk --app-version 1.0.0 --main-jar $jar --main-class ticketingsystem.Launcher --vendor 'Group 4'
+    & $package --type app-image --dest target/baseline --input target/input --name ITHelpDesk --app-version 1.0.0 --main-jar $jar --main-class ticketingsystem.Launcher --vendor 'Group 4' --icon $iconSource --description 'IT Help Desk Ticketing System'
     if ($LASTEXITCODE -ne 0) { throw 'Baseline packaging failed.' }
     Install-TestPackage (Resolve-Path 'target/baseline/ITHelpDesk').Path '1.0.0'
     $env:UPGRADE_TEST_SECRET = [guid]::NewGuid().ToString()

@@ -14,6 +14,10 @@ import ticketingsystem.model.SupportTicket.Status;
 import ticketingsystem.repository.TicketRepository;
 import ticketingsystem.repository.CategoryRepository;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
@@ -58,18 +62,57 @@ public final class TicketService {
     }
 
     public String exportCsv(YearMonth month) throws SQLException {
+        List<SupportTicket> rows = exportableTickets().stream()
+                .filter(ticket -> month == null || month.equals(YearMonth.from(ticket.created().atZone(ZoneId.systemDefault()))))
+                .toList();
+        return csvReport(rows, false);
+    }
+
+    public String exportFilteredCsv(List<Long> visibleIds) throws SQLException {
+        var authorized = new java.util.HashMap<Long, SupportTicket>();
+        for (SupportTicket ticket : exportableTickets()) authorized.put(ticket.id(), ticket);
+        var rows = new java.util.ArrayList<SupportTicket>();
+        for (long id : visibleIds) {
+            SupportTicket ticket = authorized.get(id);
+            if (ticket == null) throw new IllegalArgumentException("Ticket unavailable. Refresh the queue and try again.");
+            rows.add(ticket);
+        }
+        return csvReport(rows, true);
+    }
+
+    private List<SupportTicket> exportableTickets() throws SQLException {
         Account actor = auth.requireAccount();
         if (actor.role() != Role.ADMIN) throw new UnauthorizedActionException("Administrator access required.");
-        StringBuilder report = new StringBuilder("id,title,category,priority,status,technician,created_at,resolved_at\r\n");
-        List<SupportTicket> rows = tickets.list(actor).stream()
-                .filter(ticket -> month == null || month.equals(YearMonth.from(ticket.created().atZone(ZoneId.systemDefault())))).toList();
-        for (SupportTicket ticket : rows) report.append(ticket.id()).append(',').append(csv(ticket.title())).append(',')
-                .append(csv(ticket.category())).append(',').append(ticket.priority()).append(',').append(ticket.status())
-                .append(',').append(csv(Objects.toString(ticket.technician(), ""))).append(',').append(ticket.created())
-                .append(',').append(Objects.toString(ticket.resolved(), "")).append("\r\n");
+        return tickets.list(actor);
+    }
+
+    private static String csvReport(List<SupportTicket> rows, boolean includeDescription) {
+        StringBuilder report = new StringBuilder("id,title,category,priority,status,technician,created_at,resolved_at");
+        if (includeDescription) report.append(",description");
+        report.append("\r\n");
+        for (SupportTicket ticket : rows) {
+            report.append(ticket.id()).append(',').append(csv(ticket.title())).append(',')
+                    .append(csv(ticket.category())).append(',').append(ticket.priority()).append(',').append(ticket.status())
+                    .append(',').append(csv(Objects.toString(ticket.technician(), ""))).append(',').append(ticket.created())
+                    .append(',').append(Objects.toString(ticket.resolved(), ""));
+            if (includeDescription) report.append(',').append(csv(ticket.description()));
+            report.append("\r\n");
+        }
         return report.toString();
     }
 
+    public static void writeCsv(Path destination, String report) throws IOException {
+        Path target = destination.toAbsolutePath();
+        if (!target.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".csv"))
+            throw new IOException("A .csv destination is required.");
+        Path temporary = Files.createTempFile(target.getParent(), ".ticket-export-", ".tmp");
+        try {
+            Files.writeString(temporary, report);
+            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+    }
     private static String csv(String text) {
         String trimmed = text.stripLeading();
         if (trimmed.matches("(?s)^[=+@-].*")) text = "'" + text;

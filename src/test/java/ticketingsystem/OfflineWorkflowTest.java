@@ -259,6 +259,42 @@ class OfflineWorkflowTest {
         assertThrows(UnauthorizedActionException.class, () -> desk.create("New", "More work", "Hardware", Priority.HIGH));
     }
 
+    @Test void filteredCsvPreservesOrderEscapingAndAdministratorAccess() throws Exception {
+        long first = desk.create("Printer, \"Lab\"", "Line one\r\nLine two", "Hardware", Priority.HIGH);
+        desk.create("Excluded", "Other details", "Hardware", Priority.LOW);
+        long last = desk.create("Network", "=1+234", "Network", Priority.MEDIUM);
+        String csv = desk.exportFilteredCsv(List.of(last, first));
+        assertTrue(csv.startsWith("id,title,category,priority,status,technician,created_at,resolved_at,description\r\n"
+                + last + ",\"Network\""));
+        assertTrue(csv.contains("\"'=1+234\"\r\n" + first + ",\"Printer, \"\"Lab\"\"\""));
+        assertTrue(csv.endsWith("\"Line one\r\nLine two\"\r\n"));
+        assertFalse(csv.contains("Excluded"));
+        assertThrows(IllegalArgumentException.class, () -> desk.exportFilteredCsv(List.of(-1L)));
+        add("student", Role.USER);
+        add("tech", Role.TECHNICIAN);
+        for (String name : List.of("student", "tech")) {
+            login(name);
+            assertThrows(UnauthorizedActionException.class, () -> desk.exportFilteredCsv(List.of(first)));
+        }
+        auth.logout();
+        assertThrows(UnauthorizedActionException.class, () -> desk.exportFilteredCsv(List.of()));
+    }
+
+    @Test void csvWriteProtectsExistingFilesAndCleansUpAfterFailure() throws Exception {
+        Path target = dir.resolve("tickets.csv");
+        java.nio.file.Files.writeString(target, "old");
+        TicketService.writeCsv(target, "New report");
+        assertEquals("New report", java.nio.file.Files.readString(target));
+        Path database = DatabaseConnection.file();
+        assertThrows(java.io.IOException.class, () -> TicketService.writeCsv(database, "bad"));
+        assertTrue(java.nio.file.Files.size(database) > 0);
+        Path blocked = java.nio.file.Files.createDirectory(dir.resolve("blocked.csv"));
+        assertThrows(java.io.IOException.class, () -> TicketService.writeCsv(blocked, "bad"));
+        assertTrue(java.nio.file.Files.isDirectory(blocked));
+        try (var files = java.nio.file.Files.list(dir)) {
+            assertFalse(files.anyMatch(path -> path.getFileName().toString().startsWith(".ticket-export-")));
+        }
+    }
     @Test void csvAndAuditLog() throws Exception {
         long id = desk.create("=1+2, test", "Sample details", "Hardware", Priority.HIGH);
         assertTrue(desk.exportCsv(null).contains("\"'=1+2, test\""));

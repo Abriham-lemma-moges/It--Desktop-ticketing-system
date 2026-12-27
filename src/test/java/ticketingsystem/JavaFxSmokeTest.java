@@ -216,6 +216,8 @@ class JavaFxSmokeTest {
                     TableView<?> queue = (TableView<?>) root.lookup(".table-view");
                     assertEquals(role.equals("technician") ? 1 : 3, queue.getItems().size());
                     assertTrue(queue.isFocusTraversable());
+                    assertTrue(root.lookupAll(".button").stream().noneMatch(node ->
+                            node instanceof Button button && button.getText().equals("Export filtered CSV")));
                     capture(role + "-queue");
                     queue.getSelectionModel().selectFirst();
                     button("Open selected").fire();
@@ -294,7 +296,10 @@ class JavaFxSmokeTest {
             TableView<?> queue = (TableView<?>) root.lookup(".table-view");
             assertEquals(1, queue.getItems().size());
             assertEquals("Lab network outage", ((SupportTicket) queue.getItems().get(0)).title());
+            assertFalse(button("Export filtered CSV").isDisabled());
             capture("filters-after-refresh");
+            fill("ticket-search", "no matching tickets");
+            assertTrue(button("Export filtered CSV").isDisabled());
             button("Clear filters").fire();
             assertEquals(7, queue.getItems().size());
             capture("filters-cleared");

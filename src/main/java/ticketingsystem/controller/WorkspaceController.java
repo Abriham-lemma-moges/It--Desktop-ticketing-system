@@ -27,7 +27,7 @@ import ticketingsystem.model.SupportTicket.Status;
 import ticketingsystem.service.AuthService;
 import ticketingsystem.service.TicketService;
 
-import java.nio.file.Files;
+import java.io.IOException;
 import java.sql.SQLException;
 
 import java.time.YearMonth;
@@ -469,6 +469,14 @@ public final class WorkspaceController {
                 priority.setValue(null);
             }), button("Refresh", () ->
                     queue(search.getText(), own, status.getValue(), priority.getValue())));
+            if (actor.role() == Role.ADMIN) {
+                Button export = button("Export filtered CSV", () -> {
+                    List<Long> ids = table.getItems().stream().map(SupportTicket::id).toList();
+                    export("filtered-tickets.csv", () -> tickets.exportFilteredCsv(ids));
+                });
+                export.disableProperty().bind(javafx.beans.binding.Bindings.isEmpty(sorted));
+                toolbar.getChildren().add(export);
+            }
             content.getChildren().addAll(toolbar, table, open);
         });
     }
@@ -730,17 +738,22 @@ public final class WorkspaceController {
     }
 
     private void export(YearMonth month) {
+        export(month == null ? "ticket-report.csv" : "ticket-report-" + month + ".csv",
+                () -> tickets.exportCsv(month));
+    }
+
+    private void export(String name, Callable<String> report) {
         FileChooser chooser = new FileChooser();
-        chooser.setInitialFileName(month == null ? "ticket-report.csv" : "ticket-report-" + month + ".csv");
+        chooser.setInitialFileName(name);
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("CSV", "*.csv"));
         var file = chooser.showSaveDialog(root.getScene().getWindow());
         if (file == null) return;
         work(() -> {
-            Files.writeString(file.toPath(), tickets.exportCsv(month));
+            String csv = report.call();
+            TicketService.writeCsv(file.toPath(), csv);
             return null;
-        }, ignored -> feedback.setText("Report saved."));
+        }, ignored -> feedback.setText("CSV saved to " + file.getAbsolutePath()));
     }
-
     private <T> void work(Callable<T> action, Consumer<T> success) {
         root.setDisable(true);
         feedback.setText("Working…");
@@ -758,7 +771,9 @@ public final class WorkspaceController {
             ticketingsystem.Launcher.startupFailed(cause);
             if (cause instanceof SecurityException && cause.getMessage().contains("Sign in")) login(false);
             if (cause instanceof IllegalArgumentException || cause instanceof SecurityException) feedback.setText(cause.getMessage());
-            else if (cause instanceof SQLException sql) {
+            else if (cause instanceof IOException) {
+                feedback.setText("Could not save the CSV. Choose a writable .csv file and close it in other applications.");
+            } else if (cause instanceof SQLException sql) {
                 DatabaseFailure failure = DatabaseFailure.from(sql);
                 System.getLogger(getClass().getName()).log(System.Logger.Level.WARNING,
                         "Database operation failed: {0} (SQL state {1}, code {2})",

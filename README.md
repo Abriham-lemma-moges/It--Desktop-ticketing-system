@@ -216,5 +216,4 @@ The application operates offline. Different computers and Windows user profiles 
 **Release:** Academic Project Release  
 **Platform:** Windows x64
 
-Developed as part of the Object-Oriented Programming course,
-Department of Space Science and Engineering.
+Developed as part of the Object-Oriented Programming course
